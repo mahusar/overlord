@@ -1,0 +1,67 @@
+@page
+@model StakersModel
+@{
+    ViewData["Title"] = "Stakers";
+    ViewData["Refresh"] = 10;
+}
+
+@if (!Model.Stats.Ok)
+{
+    <div class="error">@Model.Stats.Error</div>
+}
+else if (Model.Stats["stakers"] is not JObject st)
+{
+    <div class="error">The daemon did not return a staker summary.</div>
+}
+else
+{
+    long enabled = st.Value<long>("enabled_stakers");
+    long disabled = st.Value<long>("disabled_stakers");
+    long terminated = st.Value<long>("terminated_stakers");
+    long registered = enabled + disabled + terminated;
+    var queue = st["remaining_queue_aliases"] as JArray ?? new JArray();
+    string Amount(string key) => st[key] == null || st[key].Type == JTokenType.Null ? "-" : Fmt.Xst(st.Value<decimal>(key), 0) + " XST";
+
+    <div class="rotation">
+        <div class="fig"><small>latest</small><b>@(st.Value<string>("latest_staker_alias"))</b><em>block <a href="/block/@st["latest_block_height"]">@Fmt.N(st.Value<long>("latest_block_height"))</a></em></div>
+        <div class="fig"><small>next</small><b class="pos">@(queue.Count > 1 ? queue[1].Value<string>() : "-")</b><em>expected in about 5 s</em></div>
+        <div class="fig"><small>this round</small><b>@st["produced_queue"] of @(st.Value<long>("produced_queue") + st.Value<long>("remaining_queue"))</b><em>@st["missed_queue"] missed</em></div>
+        <div class="fig"><small>next staker slot costs</small><b>@Amount("next_staker_price")</b><em>newest paid @Amount("newest_staker_price")</em></div>
+    </div>
+
+    <h2>Queue for the rest of this round</h2>
+    <div class="panel">
+        <ol class="queue">
+            @for (int i = 1; i < queue.Count; i++)
+            {
+                <li class="@(i == 1 ? "next" : null)">@(queue[i].Value<string>())</li>
+            }
+        </ol>
+    </div>
+
+    <div class="cols">
+        <div>
+            <h2>Registered stakers</h2>
+            <div class="panel">
+                <dl>
+                    <dt>registered</dt><dd>@registered</dd>
+                    <dt>enabled</dt><dd>@enabled</dd>
+                    <dt>disabled</dt><dd>@disabled</dd>
+                    <dt>terminated</dt><dd>@terminated</dd>
+                    <dt>productive</dt><dd>@st["productive_stakers"]</dd>
+                </dl>
+                <p class="muted">Registered is enabled plus disabled plus terminated. Productive is a different count and is usually lower, so the two do not have to agree.</p>
+            </div>
+        </div>
+        <div>
+            <h2>Recent work</h2>
+            <div class="panel">
+                <dl>
+                    <dt>produced recently</dt><dd>@st["produced_recently"]</dd>
+                    <dt>missed recently</dt><dd>@st["missed_recently"]</dd>
+                    <dt>total XST earned</dt><dd>@Amount("total_xst_earned")</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+}

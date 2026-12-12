@@ -1,0 +1,19 @@
+@page
+@{
+    ViewData["Title"] = "Tools";
+}
+
+<div class="narrow">
+    <h2>What exists for building on Stealth</h2>
+    <p class="muted">Everything here is somebody else's work, linked and described, not bundled. The two under Stealth-R-D-LLC are the project's own.</p>
+    <div class="panel">
+        @foreach (var tool in Overlord.Explorer.HubLinks.Tools)
+        {
+            <div class="item">
+                <b>@tool.Label</b>
+                <p>@tool.Note</p>
+                <a href="@tool.Url" rel="noreferrer">repository</a>
+            </div>
+        }
+    </div>
+</div>

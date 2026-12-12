@@ -1,0 +1,131 @@
+@page
+@model StatsModel
+@{
+    ViewData["Title"] = "Network stats";
+    ViewData["Refresh"] = 60;
+    var ci = System.Globalization.CultureInfo.InvariantCulture;
+
+    string Span(IReadOnlyList<double> t) => t.Count < 2 ? "" :
+        (t[^1] - t[0] < 172800
+            ? Fmt.Clock((long)t[0]) + " to " + Fmt.Clock((long)t[^1])
+            : Fmt.Day((long)t[0]) + " to " + Fmt.Day((long)t[^1]));
+}
+
+@if (Model.Stats.Ok)
+{
+    var s = Model.Stats;
+    var st = s["stakers"] as JObject;
+    <div class="tiles">
+        <div class="fig"><small>height</small><b>@Fmt.N(s["height"].Value<long>())</b></div>
+        <div class="fig"><small>addresses with a balance</small><b>@Fmt.N(s["addresses"].Value<long>())</b></div>
+        <div class="fig"><small>money supply</small><b>@Fmt.Xst(s["moneysupply"].Value<decimal>(), 0) XST</b></div>
+        <div class="fig"><small>mempool</small><b>@s["mempool"]</b></div>
+        @if (st != null)
+        {
+            long registered = st.Value<long>("enabled_stakers") + st.Value<long>("disabled_stakers") + st.Value<long>("terminated_stakers");
+            <div class="fig"><small>stakers enabled</small><b>@st["enabled_stakers"] of @registered</b></div>
+        }
+    </div>
+    <br>
+}
+
+<div class="ranges">
+    @foreach (var r in StatsModel.Ranges)
+    {
+        if (r.Key == Model.Range.Key) { <span>@r.Label</span> } else { <a href="?range=@r.Key">@r.Label</a> }
+    }
+</div>
+
+@if (!Model.Series.Ok)
+{
+    <div class="error">@Model.Series.Error</div>
+}
+else
+{
+    var pts = ((JArray)Model.Series["points"]).ToList();
+    var times = pts.Select(p => (double)p["time"].Value<long>()).ToList();
+    var supply = pts.Select(p => (double)p["supply"].Value<decimal>()).ToList();
+    var reward = pts.Select(p => (double)p["reward"].Value<decimal>()).ToList();
+    Func<double, string> when = times.Count > 1 && times[^1] - times[0] < 172800 ? x => Fmt.Clock((long)x) : x => Fmt.Day((long)x);
+
+    var paceX = new List<double>();
+    var paceY = new List<double>();
+    for (int i = 1; i < pts.Count; i++)
+    {
+        paceX.Add(times[i]);
+        paceY.Add((times[i] - times[i - 1]) / Math.Max(1, pts[i]["height"].Value<long>() - pts[i - 1]["height"].Value<long>()));
+    }
+
+    <div class="wavebox cg">
+        <div class="wavehead"><span>money supply, @Span(times)</span><b>@Fmt.Xst((decimal)supply[^1], 0) XST</b></div>
+        @Html.Raw(Chart.Wave(times, supply, v => v.ToString("#,0", ci), when, false, "cg"))
+    </div>
+
+    <div class="wavebox cb">
+        <div class="wavehead"><span>block reward, @Span(times)</span><b>@reward[^1].ToString("0.000000", ci) XST</b></div>
+        @Html.Raw(Chart.Wave(times, reward, v => v.ToString("0.000000", ci), when, false, "cb"))
+    </div>
+
+    <div class="wavebox cp">
+        <div class="wavehead"><span>seconds per block, averaged over @Fmt.N(Model.Range.Spacing) block@(Model.Range.Spacing == 1 ? "" : "s"), @Span(paceX)</span><b>@(paceY.Count > 0 ? paceY[^1].ToString("0.00", ci) : "-") s</b></div>
+        @Html.Raw(Chart.Wave(paceX, paceY, v => v.ToString("0.00", ci), when, false, "cp"))
+    </div>
+}
+
+<div class="wavebox cv">
+    @if (Model.Volume == null)
+    {
+        <div class="wavehead"><span>transactions over @Model.Range.Label</span><b>-</b></div>
+        <p class="muted">Not available for @Model.Range.Label: the daemon would have to walk @Fmt.N(Model.VolumePeriod / HubHandlers.SecondsPerBlock) blocks, which stalls it.</p>
+    }
+    else if (!Model.Volume.Ok)
+    {
+        <div class="error">@Model.Volume.Error</div>
+    }
+    else
+    {
+        var starts = Model.Volume["starts"].Select(v => (double)v.Value<long>()).ToList();
+        var tx = Model.Volume["tx"].Select(v => (double)v.Value<long>()).ToList();
+        long window = Model.Volume["window"].Value<long>();
+        Func<double, string> vwhen = starts.Count > 1 && starts[^1] - starts[0] < 172800 ? x => Fmt.Clock((long)x) : x => Fmt.Day((long)x);
+        <div class="wavehead"><span>transactions per @(window >= 60 ? window / 60 + " min" : window + " s") over @Model.Range.Label, @Span(starts)</span><b>@Fmt.N((long)tx.Sum()) tx</b></div>
+        @Html.Raw(Chart.Wave(starts, tx, v => v.ToString("0", ci), vwhen, true, "cv"))
+    }
+</div>
+
+@if (Model.LiveTx.Ok)
+{
+    var live = ((JArray)Model.LiveTx["points"]).ToList();
+    var lt = live.Select(p => (double)p["time"].Value<long>()).ToList();
+    var ly = live.Select(p => (double)p["tx"].Value<long>()).ToList();
+    <div class="wavebox cc">
+        <div class="wavehead"><span>transactions per block, last @live.Count blocks, @Span(lt)</span><b>@(ly.Count > 0 ? ly[^1] : 0) tx</b></div>
+        @Html.Raw(Chart.Wave(lt, ly, v => v.ToString("0", ci), x => Fmt.Clock((long)x), true, "cc"))
+    </div>
+}
+
+<div class="wavebox co">
+    @if (!Model.Holders.Ok)
+    {
+        <div class="error">@Model.Holders.Error</div>
+    }
+    else if (!Model.Holders["ready"].Value<bool>())
+    {
+        <div class="wavehead"><span>addresses holding a balance, by first appearance</span><b>counting</b></div>
+        <p class="muted">The hub is still counting, @Fmt.N(Model.Holders["done"].Value<long>()) of @Fmt.N(Model.Holders["total"].Value<long>()) addresses. Reload in a minute.</p>
+    }
+    else
+    {
+        var hp = (JArray)Model.Holders["points"];
+        var hx = hp.Select(p => (double)p["time"].Value<long>()).ToList();
+        var hy = hp.Select(p => (double)p["total"].Value<long>()).ToList();
+        <div class="wavehead"><span>addresses holding a balance, by first appearance, @Span(hx)</span><b>@Fmt.N((long)hy[^1])</b></div>
+        @Html.Raw(Chart.Wave(hx, hy, v => v.ToString("#,0", ci), x => Fmt.Day((long)x), true, "co"))
+    }
+</div>
+
+@if (Model.Stats.Ok && Model.Stats["stakers"] is JObject q)
+{
+    var queue = q["remaining_queue_aliases"] as JArray;
+    <p class="muted">queue: @q["produced_queue"] produced, @q["remaining_queue"] remaining, @q["missed_recently"] missed recently. newest block by @(q.Value<string>("latest_staker_alias")), next up @(queue != null && queue.Count > 1 ? queue[1].Value<string>() : "-").</p>
+}

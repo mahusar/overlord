@@ -1,0 +1,145 @@
+@inject Chain Chain
+@{
+    Answer head = await Chain.Ask(HubQueries.Series, new JObject { ["points"] = 1, ["spacing"] = 1 }, 3);
+    JToken tip = head.Ok ? (head["points"] as JArray)?.LastOrDefault() : null;
+    string title = ViewData["Title"] as string;
+    bool home = title == null;
+}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+@if (ViewData["Refresh"] is int refresh)
+{
+<meta http-equiv="refresh" content="@refresh">
+}
+<title>@(home ? "Overlord" : title + " · Overlord")</title>
+<link rel="icon" href="/logo.png">
+<style>
+:root {
+  --bg: #000000; --panel: #1a1f27; --field: #0d1014; --line: #252c36; --button: #2a3340;
+  --ink: #d7dee8; --muted: #7c8798; --good: #4ec9a8; --warn: #e8b84b; --bad: #e06c75;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+a { color: #6aa8ff; text-decoration: none; }
+a:hover { text-decoration: underline; }
+header { background: #000; border-bottom: 1px solid var(--line); }
+.bar { max-width: 1400px; margin: 0 auto; padding: 14px 24px; display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; }
+.brand { display: flex; gap: 14px; align-items: center; color: var(--ink); }
+.brand:hover { text-decoration: none; }
+.brand img { width: 46px; height: 46px; background: #000; border-radius: 3px; }
+.brand b { display: block; font-size: 26px; font-weight: 600; letter-spacing: .5px; line-height: 1.1; }
+.brand small { color: var(--muted); font-size: 14px; }
+.live { margin-left: auto; text-align: right; }
+.live b { color: var(--good); font-weight: 600; font-size: 17px; letter-spacing: .3px; }
+.live small { display: block; color: var(--muted); }
+@@property --n { syntax: "<integer>"; inherits: false; initial-value: 0; }
+@@keyframes tick { from { --n: 5; } to { --n: 0; } }
+.tick { display: inline-block; min-width: 1ch; animation: tick 5s steps(5, end) infinite; counter-reset: n var(--n); }
+.tick::after { content: counter(n); }
+.menu { padding: 9px 22px; background: var(--button); color: var(--ink); border-radius: 3px; }
+.menu:hover { text-decoration: none; background: #344052; }
+form.search { display: flex; flex: 1 1 100%; max-width: 640px; }
+form.search input { flex: 1; min-width: 0; padding: 8px 12px; border: 1px solid var(--line); background: var(--field); color: var(--ink); font: inherit; border-radius: 3px 0 0 3px; }
+form.search button { padding: 8px 16px; border: 0; background: var(--button); color: var(--ink); font: inherit; cursor: pointer; border-radius: 0 3px 3px 0; }
+main { max-width: 1400px; margin: 0 auto; padding: 24px 24px 40px; }
+h1 { font-size: 22px; margin: 0 0 18px; font-weight: 600; }
+h2 { font-size: 15px; margin: 30px 0 10px; color: var(--muted); font-weight: 600; }
+.board { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 18px; }
+.tile { position: relative; display: block; min-height: 230px; background: var(--panel); border-top: 4px solid var(--a); padding: 16px 20px; color: var(--ink); transition: background .1s; }
+.tile:hover { background: #262d38; text-decoration: none; }
+.tile small { color: var(--a); font-size: 13px; }
+.tile .icon { position: absolute; top: 18px; right: 18px; width: 44px; height: 44px; fill: none; stroke: var(--a); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: .9; }
+.tile:hover .icon { opacity: 1; }
+.tile b { display: block; font-size: 21px; font-weight: 600; letter-spacing: .6px; margin: 2px 0 14px; }
+.tile span { color: var(--muted); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.fig { background: var(--panel); padding: 10px 14px; }
+.fig small { color: var(--muted); font-size: 13px; }
+.fig b { display: block; font-size: 21px; font-weight: 600; }
+.fig em { display: block; font-style: normal; color: var(--muted); font-size: 13px; }
+.muted { color: var(--muted); }
+.panel { background: var(--panel); padding: 14px 16px; overflow-x: auto; }
+.narrow { max-width: 860px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { color: var(--muted); font-weight: 500; font-size: 13px; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tr:last-child td { border-bottom: 0; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 22px; margin: 0; }
+dt { color: var(--muted); }
+dd { margin: 0; overflow-wrap: anywhere; }
+.mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 13.5px; }
+.pos { color: var(--good); } .neg { color: var(--bad); } .warn { color: var(--warn); }
+.error { border-left: 3px solid var(--bad); background: var(--panel); color: var(--bad); padding: 12px 14px; }
+.pager, .ranges { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 14px; }
+.pager a, .pager span, .ranges a, .ranges span { padding: 5px 18px; background: var(--button); color: var(--ink); border-radius: 3px; }
+.ranges span { background: #3b4657; }
+.ranges a:hover, .pager a:hover { background: #344052; text-decoration: none; }
+.wavebox { background: var(--panel); padding: 8px 10px 6px; margin-bottom: 10px; }
+.wavehead { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--muted); }
+.wavehead b { font-size: 14px; color: var(--c); font-weight: 600; white-space: nowrap; }
+.plot { position: relative; }
+.plot svg { width: 100%; height: 120px; display: block; }
+.plot span { position: absolute; font-size: 11px; color: var(--muted); }
+.plot .ymax { right: 2px; top: 0; } .plot .ymin { right: 2px; bottom: 16px; }
+.plot .xmin { left: 6px; bottom: -2px; } .plot .xmax { right: 70px; bottom: -2px; }
+.wave .grid { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.wave .stroke { fill: none; stroke: var(--c); stroke-width: 2; }
+.wave .top { stop-color: var(--c); stop-opacity: .45; }
+.wave .bottom { stop-color: var(--c); stop-opacity: .02; }
+.wave .dot { fill: var(--c); }
+.cg { --c: #4ec9a8; } .cb { --c: #5a9bd5; } .cp { --c: #e06c9c; } .cv { --c: #b08ce8; } .cc { --c: #4fc3d9; } .co { --c: #e8a24b; }
+.bars div { display: grid; grid-template-columns: 90px 1fr 70px; gap: 10px; align-items: center; margin: 5px 0; }
+.bars i { display: block; height: 10px; background: #5a9bd5; }
+.rotation { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.queue { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 0; list-style: none; }
+.queue li { padding: 3px 10px; background: var(--field); font-size: 13px; }
+.queue li.next { color: var(--good); outline: 1px solid var(--good); }
+.links a { display: block; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.links a:last-child { border-bottom: 0; }
+.links a span { color: var(--muted); margin-left: 10px; }
+.item { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.item:last-child { border-bottom: 0; }
+.item p { margin: 4px 0; color: var(--muted); }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 18px; }
+.cols > * { min-width: 0; }
+footer { max-width: 1400px; margin: 0 auto; padding: 0 24px 26px; color: var(--muted); font-size: 13px; }
+footer em { display: block; font-style: normal; color: #3a4350; }
+@@media (max-width: 600px) { .bar, main, footer { padding-left: 16px; padding-right: 16px; } .live { margin-left: 0; text-align: left; } dl { grid-template-columns: 1fr; gap: 0; } dd { margin-bottom: 8px; } .tile { min-height: 0; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <a class="brand" href="/"><img src="/logo.png" alt=""><span><b>@(home ? "Overlord" : title)</b><small>@(home ? "Stealth Hub" : "Overlord")</small></span></a>
+    <div class="live">
+      @if (tip != null)
+      {
+        long age = Math.Max(0, DateTimeOffset.UtcNow.ToUnixTimeSeconds() - tip["time"].Value<long>());
+        <b>next block <span class="tick" style="animation-delay:-@(age % HubHandlers.SecondsPerBlock)s"></span> s</b>
+        <small>height <a href="/block/@tip["height"]">@Fmt.N(tip["height"].Value<long>())</a> · last block @Fmt.Ago(tip["time"].Value<long>())</small>
+      }
+      else
+      {
+        <b class="neg">daemon not answering</b>
+      }
+    </div>
+    @if (!home) { <a class="menu" href="/">Menu</a> }
+    @if (ViewData["Search"] is true)
+    {
+      <form class="search" action="/search" method="get">
+        <input name="q" placeholder="block height, block hash, transaction or address" maxlength="128" autocomplete="off">
+        <button type="submit">Search</button>
+      </form>
+    }
+  </div>
+</header>
+<main>
+@RenderBody()
+</main>
+</body>
+</html>

@@ -1,0 +1,19 @@
+@page
+@{
+    ViewData["Title"] = "Wallets";
+}
+
+<div class="narrow">
+    <h2>Overlord will never hold your keys</h2>
+    <p>There is no wallet here and there is not going to be one. A wallet means custody, key recovery and support tickets. StealthSend already does that job.</p>
+
+    <h2>Official downloads</h2>
+    <div class="panel links">
+        @foreach (var link in Overlord.Explorer.HubLinks.Wallets)
+        {
+            <a href="@link.Url" rel="noreferrer">@link.Label<span>@link.Note</span></a>
+        }
+    </div>
+
+    <p class="warn">Download wallets from the official pages above and nowhere else. Nobody from Stealth or Overlord will ever ask you for a seed phrase.</p>
+</div>

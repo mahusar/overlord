@@ -1,0 +1,63 @@
+@page "/address/{address}"
+@model AddressModel
+@{
+    ViewData["Search"] = true;
+    ViewData["Title"] = "Address";
+}
+
+
+@if (!Model.Info.Ok)
+{
+    <div class="error">@Model.Info.Error</div>
+}
+else
+{
+    var a = Model.Info;
+    var history = a["history"];
+    var rows = history?["data"] as JArray ?? new JArray();
+    int last = history?.Value<int>("last_page") ?? 1;
+
+    <div class="panel">
+        <dl>
+            <dt>Address</dt><dd class="mono">@a["address"]</dd>
+            <dt>Balance</dt><dd><b>@Fmt.Exact(a["balance"].Value<decimal>()) XST</b></dd>
+            <dt>Rich list rank</dt><dd>@(a["rank"].Value<long>() > 0 ? "#" + Fmt.N(a["rank"].Value<long>()) : "-")</dd>
+            <dt>Received</dt><dd>@Fmt.Exact(a["received"].Value<decimal>()) XST</dd>
+            <dt>Sent</dt><dd>@Fmt.Exact(a["sent"].Value<decimal>()) XST</dd>
+            <dt>Transactions</dt><dd>@Fmt.N(a["transactions"].Value<long>())</dd>
+        </dl>
+    </div>
+
+    <h2>History, newest first</h2>
+    @if (rows.Count == 0)
+    {
+        <p class="muted">No transactions.</p>
+    }
+    else
+    {
+        <div class="panel">
+            <table>
+                <tr><th>Transaction</th><th>Block</th><th>Time (UTC)</th><th>Kind</th><th class="num">Change</th><th class="num">Balance</th></tr>
+                @foreach (JToken r in rows)
+                {
+                    var info = r["txinfo"];
+                    decimal change = (r["address_outputs"] as JArray ?? new JArray()).Sum(o => o.Value<decimal>("amount"))
+                                   - (r["address_inputs"] as JArray ?? new JArray()).Sum(i => i.Value<decimal>("amount"));
+                    <tr>
+                        <td class="mono"><a href="/tx/@r["txid"]">@Fmt.Short(r.Value<string>("txid"))</a></td>
+                        <td>@if (info != null) { <a href="/block/@info["height"]">@Fmt.N(info["height"].Value<long>())</a> }</td>
+                        <td>@(info == null ? "-" : Fmt.Time(info["blocktime"].Value<long>()))</td>
+                        <td class="muted">@(info?.Value<string>("txtype"))</td>
+                        <td class="num @(change >= 0 ? "pos" : "neg")">@Fmt.Signed(change)</td>
+                        <td class="num">@Fmt.Exact(r["balance"].Value<decimal>())</td>
+                    </tr>
+                }
+            </table>
+        </div>
+        <div class="pager">
+            @if (Model.PageNumber > 1) { <a href="?page=@(Model.PageNumber - 1)">← newer</a> }
+            <span>page @Fmt.N(Model.PageNumber) of @Fmt.N(last)</span>
+            @if (Model.PageNumber < last) { <a href="?page=@(Model.PageNumber + 1)">older →</a> }
+        </div>
+    }
+}

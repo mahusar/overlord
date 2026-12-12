@@ -1,0 +1,61 @@
+@page
+@inject Feeds Feeds
+@{
+    ViewData["Title"] = "News";
+    var news = Feeds.News;
+}
+
+<div class="narrow">
+    @if (news == null)
+    {
+        <p class="muted">Fetching from GitHub through Tor. This takes a minute after the site starts, reload shortly.</p>
+    }
+    else
+    {
+        <p class="muted">Fetched through Tor @Fmt.Ago(new DateTimeOffset(news.Fetched).ToUnixTimeSeconds()), refreshed every 30 minutes. GitHub sees a Tor exit, never you.</p>
+
+        <h2>What has been happening on @Overlord.Tor.TorFeeds.WatchedOrg</h2>
+        <div class="panel">
+            @if (news.ActivityError != null)
+            {
+                <p class="warn">Could not read the activity feed: @news.ActivityError</p>
+            }
+            else if (news.Activity.Count == 0)
+            {
+                <p class="muted">GitHub reports nothing public in the last few weeks.</p>
+            }
+            else
+            {
+                foreach (var a in news.Activity)
+                {
+                    <div class="item">
+                        <span class="muted">@a.When.ToString("yyyy-MM-dd")</span> <b>@a.Repository</b>
+                        <p>@a.Summary</p>
+                    </div>
+                }
+            }
+        </div>
+
+        <h2>Latest releases</h2>
+        <div class="panel">
+            @if (news.Releases.Count == 0)
+            {
+                <p class="muted">Nothing came back. GitHub allows sixty unauthenticated requests an hour per address and a Tor exit is shared, so a busy exit can use that up.</p>
+            }
+            @foreach (var r in news.Releases)
+            {
+                <div class="item">
+                    <span class="muted">@(r.Published == default ? "date unknown" : r.Published.ToString("yyyy-MM-dd"))</span>
+                    <b>@r.Repository</b> · @(string.IsNullOrEmpty(r.Name) ? r.Tag : r.Name) @(string.IsNullOrEmpty(r.Tag) ? "" : "(" + r.Tag + ")")
+                    @if (!string.IsNullOrEmpty(r.Summary)) { <p>@r.Summary</p> }
+                    @if (!string.IsNullOrEmpty(r.Url)) { <a href="@r.Url" rel="noreferrer">release page</a> }
+                </div>
+            }
+        </div>
+
+        @foreach (string failure in news.Failures)
+        {
+            <p class="warn">@failure</p>
+        }
+    }
+</div>

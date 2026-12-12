@@ -1,0 +1,17 @@
+@page
+@{
+    ViewData["Title"] = "Community";
+}
+
+<div class="narrow">
+    <h2>Official Stealth channels</h2>
+    <div class="panel links">
+        @foreach (var link in Overlord.Explorer.HubLinks.Socials)
+        {
+            <a href="@link.Url" rel="noreferrer">@link.Label<span>@link.Note</span></a>
+        }
+    </div>
+
+    <h2>Overlord is not an official Stealth product</h2>
+    <p class="muted">It is built by a third party against the public RPC interface. The links above belong to the Stealth project, which is not responsible for this site. They leave the onion and go to the open web.</p>
+</div>

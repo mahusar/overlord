@@ -1,0 +1,78 @@
+@page
+@inject Feeds Feeds
+@inject Chain Chain
+@{
+    ViewData["Title"] = "Market";
+    var ci = System.Globalization.CultureInfo.InvariantCulture;
+    string wanted = Request.Query["range"];
+    var range = Feeds.PriceRanges.FirstOrDefault(r => r.Key == wanted);
+    if (range.Key == null) range = Feeds.PriceRanges[3];
+    var quote = Feeds.Quote;
+    Answer stats = await Chain.Ask(HubQueries.ChainStats, null, 5);
+    decimal chainSupply = stats.Ok ? stats["moneysupply"].Value<decimal>() : 0m;
+}
+
+<div class="narrow">
+    @if (quote == null)
+    {
+        <p class="muted">Fetching the price through Tor. This takes a moment after the site starts, reload shortly.</p>
+    }
+    else if (quote.Error != null)
+    {
+        <div class="error">No price: @quote.Error</div>
+    }
+    else
+    {
+        <div class="tiles">
+            <div class="fig"><small>USD per XST</small><b>@quote.Price.ToString("0.000000", ci)</b></div>
+            <div class="fig"><small>24 hour change</small><b class="@(quote.Change24h >= 0 ? "pos" : "neg")">@quote.Change24h.ToString("+0.00;-0.00", ci) %</b></div>
+            <div class="fig"><small>24 hour volume</small><b>@quote.Volume24h.ToString("N0", ci) USD</b></div>
+        </div>
+
+        <h2>Price</h2>
+        <div class="ranges">
+            @foreach (var r in Feeds.PriceRanges)
+            {
+                if (r.Key == range.Key) { <span>@r.Label</span> } else { <a href="?range=@r.Key">@r.Label</a> }
+            }
+        </div>
+        @if (Feeds.History.TryGetValue(range.Key, out var history) && history.Error == null && history.Points.Count > 1)
+        {
+            var hx = history.Points.Select(p => (double)new DateTimeOffset(DateTime.SpecifyKind(p.When, DateTimeKind.Utc)).ToUnixTimeSeconds()).ToList();
+            var hy = history.Points.Select(p => (double)p.Price).ToList();
+            Func<double, string> when = hx[^1] - hx[0] < 172800 ? x => Fmt.Clock((long)x) : x => Fmt.Day((long)x);
+            <div class="wavebox co">
+                <div class="wavehead"><span>USD per XST, @range.Label, @history.Points.Count points</span><b>@hy[^1].ToString("0.000000", ci)</b></div>
+                @Html.Raw(Chart.Wave(hx, hy, v => v.ToString("0.0000", ci), when, false, "co"))
+            </div>
+        }
+        else
+        {
+            <p class="muted">@(history?.Error ?? "No history for this range yet.")</p>
+        }
+        <p class="muted">Chart data from CoinPaprika. Their free tier serves only the last 149 days and no candles under an hour, so a year and half hour views are not possible.</p>
+
+        <h2>Market cap depends on which supply you believe</h2>
+        <div class="panel">
+            <dl>
+                <dt>as CoinPaprika reports it</dt><dd>@quote.MarketCap.ToString("N0", ci) USD</dd>
+                <dt>their supply figure</dt><dd>@quote.ReportedSupply.ToString("N0", ci) XST</dd>
+                @if (chainSupply > 0)
+                {
+                    <dt>the chain's own money supply</dt><dd>@chainSupply.ToString("N0", ci) XST</dd>
+                    <dt>market cap on that supply</dt><dd><b>@((chainSupply * quote.Price).ToString("N0", ci)) USD</b></dd>
+                }
+            </dl>
+        </div>
+        <p class="muted">Three supply numbers exist and they disagree: what the price service reports, what the daemon calls moneysupply, and what the addresses actually add up to. The middle one comes straight from the chain, so the second market cap is the one this site can stand behind.</p>
+
+        <h2>Where it trades</h2>
+        <div class="panel links">
+            @foreach (var link in Overlord.Explorer.HubLinks.Markets)
+            {
+                <a href="@link.Url" rel="noreferrer">@link.Label<span>@link.Note</span></a>
+            }
+        </div>
+        <p class="warn">Somebody else's number about somebody else's market, not a chain fact.</p>
+    }
+</div>

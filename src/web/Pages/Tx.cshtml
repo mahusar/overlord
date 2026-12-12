@@ -1,0 +1,91 @@
+@page "/tx/{txid}"
+@model TxModel
+@{
+    ViewData["Search"] = true;
+    ViewData["Title"] = "Transaction";
+}
+
+
+@if (!Model.Tx.Ok)
+{
+    <div class="error">@Model.Tx.Error</div>
+}
+else
+{
+    var t = Model.Tx;
+    var vin = t["vin"] as JArray ?? new JArray();
+    var vout = t["vout"] as JArray ?? new JArray();
+    decimal total = vout.Sum(o => o.Value<decimal>("value"));
+
+    <div class="panel">
+        <dl>
+            <dt>Id</dt><dd class="mono">@t["txid"]</dd>
+            <dt>Block</dt>
+            <dd>
+                @if (t.Value<string>("blockhash") is string bh)
+                {
+                    <a href="/block/@bh">@(Model.Height >= 0 ? Fmt.N(Model.Height) : Fmt.Short(bh))</a>
+                }
+                else
+                {
+                    <span class="muted">not in a block yet</span>
+                }
+            </dd>
+            <dt>Time</dt><dd>@(t["time"] == null ? "-" : Fmt.Time(t["time"].Value<long>()))</dd>
+            <dt>Confirmations</dt><dd>@(t["confirmations"] == null ? "0" : Fmt.N(t["confirmations"].Value<long>()))</dd>
+            <dt>Output total</dt><dd>@Fmt.Exact(total) XST</dd>
+        </dl>
+    </div>
+
+    <div class="grid2">
+        <div>
+            <h2>@vin.Count input@(vin.Count == 1 ? "" : "s")</h2>
+            <div class="panel">
+                <table>
+                    @foreach (JToken i in vin)
+                    {
+                        <tr>
+                            @if (i["coinbase"] != null)
+                            {
+                                <td class="muted">new coins</td>
+                            }
+                            else
+                            {
+                                <td class="mono"><a href="/tx/@i["txid"]">@Fmt.Short(i.Value<string>("txid"))</a>:@i["vout"]</td>
+                            }
+                        </tr>
+                    }
+                </table>
+            </div>
+        </div>
+        <div>
+            <h2>@vout.Count output@(vout.Count == 1 ? "" : "s")</h2>
+            <div class="panel">
+                <table>
+                    @foreach (JToken o in vout)
+                    {
+                        var spk = o["scriptPubKey"];
+                        var addresses = spk?["addresses"] as JArray;
+                        <tr>
+                            <td class="muted">@o["n"]</td>
+                            <td class="mono">
+                                @if (addresses != null && addresses.Count > 0)
+                                {
+                                    foreach (JToken a in addresses)
+                                    {
+                                        <a href="/address/@a">@a</a>
+                                    }
+                                }
+                                else
+                                {
+                                    <span class="muted">@(spk?.Value<string>("type") == "nulldata" ? "data" : spk?.Value<string>("type") ?? "-")</span>
+                                }
+                            </td>
+                            <td class="num">@Fmt.Exact(o.Value<decimal>("value"))</td>
+                        </tr>
+                    }
+                </table>
+            </div>
+        </div>
+    </div>
+}

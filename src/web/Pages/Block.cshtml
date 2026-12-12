@@ -1,0 +1,52 @@
+@page "/block/{id}"
+@model BlockModel
+@{
+    ViewData["Search"] = true;
+    ViewData["Title"] = "Block";
+}
+
+@if (!Model.Block.Ok)
+{
+    <div class="error">@Model.Block.Error</div>
+}
+else
+{
+    var b = Model.Block;
+    long height = b["height"].Value<long>();
+    var txs = b["tx"] as JArray ?? new JArray();
+    ViewData["Title"] = "Block " + Fmt.N(height);
+
+    <h1>Block @Fmt.N(height)</h1>
+    <div class="pager">
+        @if (height > 0) { <a href="/block/@(height - 1)">← @Fmt.N(height - 1)</a> }
+        @if (b.Value<string>("nextblockhash") != null) { <a href="/block/@(height + 1)">@Fmt.N(height + 1) →</a> }
+    </div>
+    <div class="panel">
+        <dl>
+            <dt>Hash</dt><dd class="mono">@b["hash"]</dd>
+            <dt>Time</dt><dd>@Fmt.Time(b["time"].Value<long>()) <span class="muted">@Fmt.Ago(b["time"].Value<long>())</span></dd>
+            <dt>Confirmations</dt><dd>@Fmt.N(b["confirmations"].Value<long>())</dd>
+            <dt>Staker</dt><dd>@(b.Value<string>("staker_alias")) <span class="muted">id @b["staker_id"]</span></dd>
+            <dt>Reward</dt><dd>@(b["block_reward"]?.Type == JTokenType.Null ? "-" : Fmt.Exact(b["block_reward"].Value<decimal>()) + " XST")</dd>
+            <dt>Money supply</dt><dd>@(b["moneysupply"]?.Type == JTokenType.Null ? "-" : Fmt.Exact(b["moneysupply"].Value<decimal>()) + " XST")</dd>
+            <dt>Size</dt><dd>@Fmt.N(b["size"].Value<long>()) bytes</dd>
+            <dt>Kind</dt><dd>@b["flags"]</dd>
+            <dt>Previous</dt><dd class="mono">@if (b.Value<string>("previousblockhash") is string prev) { <a href="/block/@prev">@prev</a> }</dd>
+            <dt>Merkle root</dt><dd class="mono">@b["merkleroot"]</dd>
+        </dl>
+    </div>
+
+    <h2>@txs.Count transaction@(txs.Count == 1 ? "" : "s")</h2>
+    @if (txs.Count > 0)
+    {
+        <div class="panel">
+            <table>
+                @foreach (JToken tx in txs)
+                {
+                    string txid = tx.Type == JTokenType.Object ? tx.Value<string>("txid") : tx.Value<string>();
+                    <tr><td class="mono"><a href="/tx/@txid">@txid</a></td></tr>
+                }
+            </table>
+        </div>
+    }
+}

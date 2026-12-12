@@ -1,0 +1,58 @@
+@page
+@model RichModel
+@{
+    ViewData["Search"] = true;
+    ViewData["Title"] = "Rich list";
+}
+
+
+@if (!Model.List.Ok)
+{
+    <div class="error">@Model.List.Error</div>
+}
+else
+{
+    var l = Model.List;
+    var rows = (JArray)l["rows"];
+    decimal held = l["total"].Value<decimal>();
+
+    <p class="muted">
+        @Fmt.N(l["addresses"].Value<long>()) addresses hold @Fmt.Xst(held, 0) XST · money supply @Fmt.Xst(l["moneysupply"].Value<decimal>(), 0) XST.
+        Held is higher because it includes staker earnings recorded in the qPoS ledger, which never sat in a transaction output.
+    </p>
+
+    <h2>Concentration, share of the @Fmt.Xst(held, 0) XST held</h2>
+    <div class="panel bars">
+        @foreach (int top in RichModel.Buckets)
+        {
+            decimal sum = rows.Take(top).Sum(r => r.Value<decimal>("balance"));
+            double share = held > 0 ? (double)(sum / held) * 100 : 0;
+            <div><span>top @top</span><i style="width:@(share.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></i><span class="num">@Fmt.Percent(share)</span></div>
+        }
+    </div>
+
+    <h2>Top @Model.Shown</h2>
+    <div class="ranges">
+        @foreach (int size in RichModel.Sizes)
+        {
+            if (size == Model.Shown) { <span>@size</span> } else { <a href="?n=@size">@size</a> }
+        }
+    </div>
+    <div class="panel">
+        <table>
+            <tr><th class="num">#</th><th>Address</th><th class="num">Balance (XST)</th><th class="num">Share</th></tr>
+            @{ int rank = 0; }
+            @foreach (JToken r in rows.Take(Model.Shown))
+            {
+                rank++;
+                decimal balance = r.Value<decimal>("balance");
+                <tr>
+                    <td class="num muted">@rank</td>
+                    <td class="mono"><a href="/address/@r["address"]">@r["address"]</a></td>
+                    <td class="num">@Fmt.Xst(balance)</td>
+                    <td class="num">@Fmt.Percent(held > 0 ? (double)(balance / held) * 100 : 0)</td>
+                </tr>
+            }
+        </table>
+    </div>
+}

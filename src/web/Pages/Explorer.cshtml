@@ -1,0 +1,57 @@
+@page
+@model ExplorerModel
+@{
+    ViewData["Title"] = "Stealth Explorer";
+    ViewData["Search"] = true;
+    ViewData["Refresh"] = 30;
+}
+
+<div class="ranges"><span>Latest blocks</span><a href="/rich">Rich list</a></div>
+
+@if (!Model.Stats.Ok)
+{
+    <div class="error">@Model.Stats.Error</div>
+}
+else
+{
+    var s = Model.Stats;
+    JToken st = s["stakers"];
+    <div class="tiles">
+        <div class="fig"><small>Height</small><b><a href="/block/@s["height"]">@Fmt.N(s["height"].Value<long>())</a></b></div>
+        <div class="fig"><small>Money supply</small><b>@Fmt.Xst(s["moneysupply"].Value<decimal>(), 0) XST</b></div>
+        <div class="fig"><small>Addresses with a balance</small><b>@(s["addresses"].Value<long>() < 0 ? "-" : Fmt.N(s["addresses"].Value<long>()))</b></div>
+        <div class="fig"><small>Daemon connections</small><b>@s["connections"]</b></div>
+        <div class="fig"><small>Mempool</small><b>@s["mempool"] tx</b></div>
+        @if (st != null && st.Type == JTokenType.Object)
+        {
+            long registered = st.Value<long>("enabled_stakers") + st.Value<long>("disabled_stakers") + st.Value<long>("terminated_stakers");
+            <div class="fig"><small>Stakers enabled</small><b><a href="/stakers">@st["enabled_stakers"] of @registered</a></b></div>
+            <div class="fig"><small>Latest staker</small><b>@(st.Value<string>("latest_staker_alias"))</b></div>
+        }
+    </div>
+}
+
+<h2>Latest blocks</h2>
+@if (!Model.Recent.Ok)
+{
+    <div class="error">@Model.Recent.Error</div>
+}
+else
+{
+    <div class="panel">
+        <table>
+            <tr><th>Height</th><th>Time (UTC)</th><th>Staker</th><th class="num">Tx</th><th class="num">Size</th><th class="num">Reward</th></tr>
+            @foreach (JToken b in ((JArray)Model.Recent["points"]).Reverse())
+            {
+                <tr>
+                    <td><a href="/block/@b["height"]">@Fmt.N(b["height"].Value<long>())</a></td>
+                    <td>@Fmt.Time(b["time"].Value<long>()) <span class="muted">@Fmt.Ago(b["time"].Value<long>())</span></td>
+                    <td>@(b.Value<string>("staker"))</td>
+                    <td class="num">@b["tx"]</td>
+                    <td class="num">@Fmt.N(b["size"].Value<long>()) B</td>
+                    <td class="num">@Fmt.Exact(b["reward"].Value<decimal>())</td>
+                </tr>
+            }
+        </table>
+    </div>
+}

@@ -1,0 +1,36 @@
+@page
+@{
+    ViewData["Title"] = "StealthDragons";
+}
+
+<div class="narrow">
+    <h2>A multiplayer card game that settles on the chain</h2>
+    <p>StealthDragons is a player versus player card game that runs entirely over Tor as a hidden service. Matches are provably fair: the shuffle is a commit and reveal with entropy from both players, and each result is signed by both of them with keys the server never sees. Stealth is where servers publish themselves, where those results are anchored, and what the bets are paid in.</p>
+
+    <h2>How it fits together</h2>
+    <div class="panel">
+        <dl>
+            <dt>client</dt><dd>Unity, all traffic over Tor</dd>
+            <dt>server</dt><dd>Dragonator, headless</dd>
+            <dt>add-ons</dt><dd>Registry, Witness, Bots and Bet, drop-in DLLs</dd>
+            <dt>daemon</dt><dd>every add-on but Bots wants one beside the server</dd>
+        </dl>
+    </div>
+
+    <h2>What the chain carries</h2>
+    <div class="panel">
+        <dl>
+            <dt>Registry</dt><dd>the public server list, so one server finds you the rest</dd>
+            <dt>Witness</dt><dd>a 40 byte anchor per batch of matches, a hash and never a match</dd>
+            <dt>Bots</dt><dd>nothing on chain, but a bot signs its own match receipts</dd>
+            <dt>Bet</dt><dd>bets, payouts and refunds in XST</dd>
+        </dl>
+    </div>
+    <p class="muted">An add-on is a file the operator drops in. A server without them still plays, it just offers none of this.</p>
+
+    <h2>Repositories</h2>
+    <div class="panel links">
+        <a href="https://github.com/mahusar/StealthDragons" rel="noreferrer">StealthDragons<span>the game</span></a>
+        <a href="https://github.com/mahusar/dragonator-addons" rel="noreferrer">Dragonator add-ons<span>Registry, Witness, Bots, Bet</span></a>
+    </div>
+</div>
