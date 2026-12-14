@@ -1,42 +1,73 @@
 # Overlord
 
-A read-only Stealth (XST) hub, served as a Tor website.
+A Stealth (XST) hub served as a Tor website. It runs beside a Stealth daemon and
+answers read-only: explorer, network stats, stakers, news, market and the rest of
+the board. Anyone with Tor Browser can open it, nothing to install.
 
-It runs next to a Stealth node and shows the chain live: blocks, transactions,
-stakers, network stats, market and news. Open it in Tor Browser, nothing to
-install. It holds no keys and has no wallet.
-
-![Overlord](screens/overlord.png)
-
-## Features
-
-- Live dashboard: latest block, transactions (1 hour to 30 days), supply, block time
-- Explorer for blocks, transactions, addresses and the rich list
-- Staker queue, who produced the last block and who is next
-- Dark and light theme
-- Updates by itself; works with JavaScript off too
-- Price and news fetched by the server, visitors never reach outside sites
+No JavaScript, nothing loaded from outside the onion, and no wallet - it holds no
+keys, signs nothing and spends nothing. Price and news are fetched by the server
+through Tor and cached, so visitors never reach CoinPaprika or GitHub themselves.
 
 ## Running it
 
-Needs Linux, a synced Stealth node with the explore API on, Tor, and the
-ASP.NET Core 10 runtime. Building needs the .NET 10 SDK and `xst-dotnet`
-checked out next to this repo.
+Linux, beside a synced Stealth daemon with the explore API on. Building needs
+`xst-dotnet` checked out next to this repo.
+
+**1. Build it** (on any machine with the .NET 10 SDK):
 
     cd src/web
-    dotnet publish -c Release -r linux-x64 --self-contained false -p:PublishSingleFile=true -o ../../build/linux
+    dotnet publish -c Release -r linux-x64 --self-contained false \
+        -p:PublishSingleFile=true -p:DebugType=none -o ../../build/linux
 
-Copy `build/linux/overlord` to the server and run it with the `rpcuser` and
-`rpcpassword` from `StealthCoin.conf`:
+**2. Copy it to the server:**
 
+    scp build/linux/overlord user@server:~
+
+**3. The ASP.NET Core 8 runtime**, once, on the server:
+
+    sudo apt update && sudo apt install -y aspnetcore-runtime-10.0
+
+**4. Run it.** The credentials are the `rpcuser` and `rpcpassword` from
+`StealthCoin.conf`:
+
+    chmod +x overlord
     XST_RPC_USER=... XST_RPC_PASSWORD=... ./overlord
 
-It listens on `127.0.0.1:8080`. Point a Tor hidden service at it in `/etc/tor/torrc`:
+It listens on `127.0.0.1:8080` and refuses to start if the daemon does not answer.
+`OVERLORD_PORT` changes the port, `OVERLORD_SOCKS` the Tor proxy used for price
+and news (default `socks5://127.0.0.1:9050`).
+
+**5. The hidden service.** Append to `/etc/tor/torrc`:
 
     HiddenServiceDir /var/lib/tor/overlord/
+    HiddenServiceVersion 3
     HiddenServicePort 80 127.0.0.1:8080
 
-Restart Tor and open the address from `/var/lib/tor/overlord/hostname`.
+On Tor 0.4.8 or newer also add `HiddenServicePoWDefensesEnabled 1`. Then:
+
+    sudo systemctl restart tor@default
+    sudo cat /var/lib/tor/overlord/hostname
+
+Open that address in Tor Browser. Open no ports - the site listens on loopback and
+Tor reaches it locally.
+
+## Requirements
+
+StealthCoind v3.3.5.0 or newer with the explore API on, `xst-dotnet` beside this
+repo, .NET 10 SDK to build, ASP.NET Core 10 runtime and Tor on the server.
+
+## Status
+
+Not yet true:
+
+- one server, one daemon: visitors trust whoever runs it
+- no flood protection on Tor older than 0.4.8
+
+![The board](screens/OverlordBoard.png)
+
+![The network](screens/OverlordNetwork.png)
+
+https://www.youtube.com/watch?v=OGabLixm0Qs
 
 ---
 
