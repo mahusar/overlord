@@ -40,11 +40,4 @@ Restart Tor and open the address from `/var/lib/tor/overlord/hostname`.
 
 ---
 
-Experimental software, published for testing and development. No guarantees are
-made about stability, security or reliability. It contains no wallet operations
-of any kind. The author operates no public hub, and any hub claiming to be the
-author's is not.
-
-Copyright (C) 2026 Martin Husar. No license is granted: the source is published
-for review and verification only, not for reuse, modification or redistribution.
-Third-party components remain under their own licenses.
+Copyright (C) 2026 Martin Husar.
