@@ -8,11 +8,11 @@
 <div class="narrow">
     @if (news == null)
     {
-        <p class="muted">Fetching from GitHub through Tor. This takes a minute after the site starts, reload shortly.</p>
+        <p class="muted">Fetching from GitHub. This takes a minute after the site starts, reload shortly.</p>
     }
     else
     {
-        <p class="muted">Fetched through Tor @Fmt.Ago(new DateTimeOffset(news.Fetched).ToUnixTimeSeconds()), refreshed every 30 minutes. GitHub sees a Tor exit, never you.</p>
+        <p class="muted">Fetched @Fmt.Ago(new DateTimeOffset(news.Fetched).ToUnixTimeSeconds()), refreshed every 30 minutes.</p>
 
         <h2>What has been happening on @Overlord.Tor.TorFeeds.WatchedOrg</h2>
         <div class="panel">
@@ -40,7 +40,7 @@
         <div class="panel">
             @if (news.Releases.Count == 0)
             {
-                <p class="muted">Nothing came back. GitHub allows sixty unauthenticated requests an hour per address and a Tor exit is shared, so a busy exit can use that up.</p>
+                <p class="muted">Nothing came back. GitHub limits how often it answers, try again later.</p>
             }
             @foreach (var r in news.Releases)
             {

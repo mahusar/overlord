@@ -55,6 +55,9 @@ builder.WebHost.ConfigureKestrel(kestrel =>
 });
 
 builder.Services.AddSingleton(chain);
+builder.Services.AddSingleton(client);
+builder.Services.AddSingleton<TxHistory>();
+builder.Services.AddHostedService(services => services.GetRequiredService<TxHistory>());
 builder.Services.AddSingleton<Feeds>();
 builder.Services.AddHostedService(services => services.GetRequiredService<Feeds>());
 builder.Services.AddRazorPages();
@@ -65,7 +68,7 @@ app.Use(async (context, next) =>
 {
     var headers = context.Response.Headers;
     headers["Content-Security-Policy"] =
-        "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+        "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
     headers["Referrer-Policy"] = "no-referrer";
     headers["X-Content-Type-Options"] = "nosniff";
     headers["X-Frame-Options"] = "DENY";
@@ -85,6 +88,48 @@ app.MapGet("/logo.png", (HttpContext context) =>
 {
     context.Response.Headers.CacheControl = "public, max-age=86400";
     return Results.Bytes(logo, "image/png");
+});
+const string liveJs = """
+(() => {
+  const every = (+document.currentScript.dataset.every || 5) * 1000;
+  let busy = false;
+  async function pull() {
+    if (busy || document.hidden) return;
+    busy = true;
+    const dot = () => document.querySelector("header .live");
+    try {
+      const r = await fetch(location.href, { cache: "no-store", credentials: "same-origin" });
+      if (!r.ok) throw new Error(r.status);
+      const next = new DOMParser().parseFromString(await r.text(), "text/html");
+      for (const sel of ["main", "header .live"]) {
+        const a = document.querySelector(sel), b = next.querySelector(sel);
+        if (a && b && a.innerHTML !== b.innerHTML) a.replaceWith(b);
+      }
+      document.title = next.title;
+    } catch {
+      dot()?.classList.add("down");
+    } finally {
+      busy = false;
+    }
+  }
+  setInterval(pull, every);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) pull(); });
+})();
+""";
+app.MapGet("/live.js", (HttpContext context) =>
+{
+    context.Response.Headers.CacheControl = "public, max-age=3600";
+    return Results.Text(liveJs, "text/javascript");
+});
+app.MapGet("/theme", (HttpContext context, string back) =>
+{
+    string now = context.Request.Cookies["theme"] == "light" ? "dark" : "light";
+    context.Response.Cookies.Append("theme", now, new CookieOptions
+    {
+        Path = "/", HttpOnly = true, SameSite = SameSiteMode.Lax, MaxAge = TimeSpan.FromDays(365), IsEssential = true
+    });
+    bool local = !string.IsNullOrEmpty(back) && back[0] == '/' && (back.Length == 1 || (back[1] != '/' && back[1] != '\\'));
+    return Results.Redirect(local ? back : "/");
 });
 app.MapRazorPages();
 

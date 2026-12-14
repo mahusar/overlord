@@ -16,7 +16,6 @@ else
     var txs = b["tx"] as JArray ?? new JArray();
     ViewData["Title"] = "Block " + Fmt.N(height);
 
-    <h1>Block @Fmt.N(height)</h1>
     <div class="pager">
         @if (height > 0) { <a href="/block/@(height - 1)">← @Fmt.N(height - 1)</a> }
         @if (b.Value<string>("nextblockhash") != null) { <a href="/block/@(height + 1)">@Fmt.N(height + 1) →</a> }

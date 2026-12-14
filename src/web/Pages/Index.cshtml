@@ -1,37 +1,234 @@
 @page
+@model IndexModel
+@inject Feeds Feeds
 @{
     ViewData["Refresh"] = 30;
-    var columns = new (string Href, string Kind, string Title, string Detail, string Accent, string Icon)[]
+    var ci = System.Globalization.CultureInfo.InvariantCulture;
+    var s = Model.Stats.Ok ? Model.Stats : null;
+    var st = s?["stakers"] as JObject;
+    var recent = Model.Recent.Ok ? ((JArray)Model.Recent["points"]).ToList() : new List<JToken>();
+    var last = recent.LastOrDefault();
+    var quote = Feeds.Quote;
+    bool priced = quote != null && quote.Error == null && quote.Price > 0;
+    decimal supply = s != null ? s["moneysupply"].Value<decimal>() : 0;
+
+    var pace = new List<double>();
+    if (Model.Pace.Ok)
     {
-        ("/explorer", "explorer", "Stealth Explorer", "Blocks, transactions, addresses and the rich list.", "#4ec9a8",
-            "<circle cx=\"10.5\" cy=\"10.5\" r=\"6.5\"/><path d=\"M15.5 15.5 21 21\"/>"),
-        ("/stats", "chain", "Network stats", "Supply, addresses, stakers and the history graphs.", "#5a9bd5",
-            "<path d=\"M3 3v18h18\"/><path d=\"M7 15l4-5 3 3 5-7\"/>"),
-        ("/stakers", "qPoS", "Stakers", "Who produces the blocks, the queue and the staker price.", "#b08ce8",
-            "<ellipse cx=\"12\" cy=\"6\" rx=\"7\" ry=\"3\"/><path d=\"M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6\"/><path d=\"M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6\"/>"),
-        ("/news", "updates", "News", "Releases and activity from the Stealth and Overlord repositories.", "#e8b84b",
-            "<path d=\"M4 4h12v15a1 1 0 0 0 1 1H5a1 1 0 0 1-1-1z\"/><path d=\"M16 8h4v11a1 1 0 0 1-1 1h-2\"/><path d=\"M7 8h6M7 12h6M7 16h4\"/>"),
-        ("/community", "socials", "Community", "Discord, X, Telegram, Reddit and Medium.", "#6ec2b0",
-            "<circle cx=\"9\" cy=\"8\" r=\"3.5\"/><path d=\"M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6\"/><circle cx=\"17\" cy=\"9\" r=\"2.5\"/><path d=\"M16.5 14.2c2.9.3 5 2.5 5 5.8\"/>"),
-        ("/wallets", "official", "Wallets", "Where to download StealthSend. Overlord holds no keys.", "#9eb4c8",
-            "<rect x=\"3\" y=\"6\" width=\"18\" height=\"14\" rx=\"2\"/><path d=\"M3 10h18\"/><path d=\"M6 6V4.5A1.5 1.5 0 0 1 7.5 3H17\"/><circle cx=\"16.5\" cy=\"15\" r=\"1.2\"/>"),
-        ("/market", "price", "Market", "Price and market cap, fetched through Tor.", "#e09a6c",
-            "<path d=\"M3 17l6-6 4 4 8-8\"/><path d=\"M15 7h6v6\"/>"),
-        ("/tools", "build", "Tools", "Libraries and utilities for building on Stealth.", "#7fb07f",
-            "<path d=\"M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z\"/>"),
-        ("/dragons", "game", "StealthDragons", "A multiplayer card game on Stealth, played over Tor.", "#c06c4a",
-            "<rect x=\"3.5\" y=\"5\" width=\"10\" height=\"14.5\" rx=\"1.5\" transform=\"rotate(-10 8.5 12.25)\"/><rect x=\"10.5\" y=\"4.5\" width=\"10\" height=\"14.5\" rx=\"1.5\" transform=\"rotate(8 15.5 11.75)\"/><path d=\"M15.5 9.5l1.5 2.5-1.5 2.5-1.5-2.5z\"/>")
-    };
+        var pp = ((JArray)Model.Pace["points"]).ToList();
+        for (int i = 1; i < pp.Count; i++)
+        {
+            long blocks = Math.Max(1, pp[i]["height"].Value<long>() - pp[i - 1]["height"].Value<long>());
+            pace.Add((pp[i]["time"].Value<long>() - pp[i - 1]["time"].Value<long>()) / (double)blocks);
+        }
+    }
+    double avg = pace.Count > 0 ? pace.Average() : 0;
+
+    decimal? perDay = null;
+    if (last != null && avg > 0)
+    {
+        perDay = last["reward"].Value<decimal>() * (decimal)(86400 / avg);
+    }
+
+    string Compact(decimal v) => v >= 1_000_000 ? (v / 1_000_000).ToString("0.00", ci) + " M" : Fmt.Xst(v, 0);
+}
+@section Head {
+<style>
+.hero { padding: 64px 0 40px; margin-bottom: 28px; border-bottom: 1px solid var(--line); }
+.hero h1 { font-size: 46px; letter-spacing: -1.8px; line-height: 1; color: var(--dim); }
+.hero h1 a { color: var(--ink); font-variant-numeric: tabular-nums; }
+.hero h1 a:hover { text-decoration: none; }
+.hero .sub { margin: 18px 0 0; color: var(--muted); font-size: 15px; }
+.hero .sub b { color: var(--ink); font-weight: 500; }
+.bento { grid-template-columns: repeat(4, 1fr); }
+.card { padding: 22px; }
+.card:hover { background: var(--hover); }
+.span2 { grid-column: span 2; }
+.tall { grid-row: span 2; }
+.card header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.card .val { display: block; margin-top: 8px; font-size: 28px; font-weight: 600; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
+.card .val em { font-style: normal; font-size: 13px; font-weight: 400; letter-spacing: 0; color: var(--dim); }
+.card .note { display: block; margin-top: 2px; color: var(--dim); font-size: 13px; }
+.card .delta { display: inline-block; margin-top: 8px; font: 12px var(--mono); }
+.card .ranges { margin: 0; }
+.card.wide { grid-column: 1 / -1; }
+.card.wide .plot svg { height: 240px; }
+.card .plot { margin-top: 14px; }
+.meter { height: 4px; margin-top: 16px; border-radius: 2px; background: var(--line); }
+.meter i { display: block; height: 100%; border-radius: 2px; background: var(--ink); }
+.slots { display: grid; grid-template-columns: repeat(29, 1fr); gap: 3px; margin: 18px 0 12px; }
+.slots i { aspect-ratio: 1; border-radius: 2px; background: var(--line); }
+.slots .p { background: var(--soft); } .slots .m { background: var(--bad); } .slots .now { background: var(--good); }
+.legend { display: flex; gap: 16px; font: 11px var(--mono); color: var(--dim); }
+.legend i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 2px; vertical-align: -1px; }
+.more-link { font-size: 13px; color: var(--muted); }
+.card table { margin-top: 6px; }
+.go { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; margin-top: 4px; }
+.go a { display: block; padding: 12px 0; border-top: 1px solid var(--line); }
+.go a:nth-child(-n+2) { border-top: 0; }
+.go a span { display: block; color: var(--dim); font-size: 13px; }
+@@media (max-width: 960px) { .bento { grid-template-columns: 1fr 1fr; } }
+@@media (max-width: 600px) { .bento { grid-template-columns: 1fr; } .span2 { grid-column: auto; } .slots { grid-template-columns: repeat(17, 1fr); } .hero h1 { font-size: 34px; } }
+</style>
 }
 
-<div class="board">
-    @foreach (var c in columns)
+<section class="hero">
+    <p class="eyebrow">Stealth (XST) · read-only hub</p>
+    @if (last != null)
     {
-        <a class="tile" href="@c.Href" style="--a:@c.Accent">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">@Html.Raw(c.Icon)</svg>
-            <small>@c.Kind</small>
-            <b>@c.Title</b>
-            <span>@c.Detail</span>
-        </a>
+        <h1>Block <a href="/block/@last["height"]">@Fmt.N(last["height"].Value<long>())</a></h1>
+        <p class="sub">Last block @Fmt.Ago(last["time"].Value<long>()) by <b>@(last.Value<string>("staker"))</b>
+            @if (st != null) { <text> · @st["enabled_stakers"] of @(st.Value<long>("enabled_stakers") + st.Value<long>("disabled_stakers") + st.Value<long>("terminated_stakers")) stakers enabled</text> }
+            @if (avg > 0) { <text> · @avg.ToString("0.00", ci) s average block time</text> }</p>
     }
-</div>
+    else
+    {
+        <h1>Overlord</h1>
+        <p class="sub neg">The Stealth daemon is not answering right now.</p>
+    }
+</section>
+
+<section class="grid bento">
+    <article class="card wide">
+        @{
+            List<double> starts = null, tx = null;
+            string trouble = null;
+            if (Model.Long != null)
+            {
+                if (Model.Long.Ready)
+                {
+                    starts = Model.Long.Starts.Select(v => (double)v).ToList();
+                    tx = Model.Long.Tx.Select(v => (double)v).ToList();
+                }
+                else
+                {
+                    trouble = "Counting past transactions, " + (Model.Long.Progress * 100).ToString("0", ci) + " % of the last month done. This runs once in the background.";
+                }
+            }
+            else if (Model.Volume.Ok)
+            {
+                starts = Model.Volume["starts"].Select(v => (double)v.Value<long>()).ToList();
+                tx = Model.Volume["tx"].Select(v => (double)v.Value<long>()).ToList();
+            }
+            else
+            {
+                trouble = Model.Volume.Error;
+            }
+            Func<double, string> when = Model.Range.Period > 86400 ? x => Fmt.Day((long)x) : x => Fmt.Clock((long)x);
+        }
+        <header>
+            <div><small>Transactions</small><span class="val">@(tx != null ? Fmt.N((long)tx.Sum()) : "-") <em>tx / @Model.Range.Label</em></span></div>
+            <div class="ranges">
+                @foreach (var r in IndexModel.Ranges)
+                {
+                    if (r.Key == Model.Range.Key) { <span>@r.Label</span> } else { <a href="/?range=@r.Key">@r.Label</a> }
+                }
+            </div>
+        </header>
+        @if (tx != null)
+        {
+            @Html.Raw(Chart.Wave(starts, tx, v => v.ToString("0", ci), when, true, "cg", 1200, 240))
+        }
+        else
+        {
+            <p class="muted">@trouble</p>
+        }
+    </article>
+
+    <article class="card">
+        <small>Supply</small>
+        <span class="val">@(s != null ? Compact(supply) : "-")</span>
+        <span class="note">XST in circulation</span>
+        @if (perDay != null) { <span class="delta pos">≈ +@Fmt.Xst(perDay.Value, 0) / day minted</span> }
+    </article>
+
+    <article class="card">
+        <small>Price</small>
+        @if (priced)
+        {
+            <span class="val">$@quote.Price.ToString("0.0000", ci)</span>
+            <span class="note">Market cap $@Compact(quote.Price * supply)</span>
+            <span class="delta @(quote.Change24h >= 0 ? "pos" : "neg")">@quote.Change24h.ToString("+0.0;-0.0", ci) % 24h</span>
+        }
+        else
+        {
+            <span class="val">-</span>
+            <span class="note">Price feed unavailable</span>
+        }
+    </article>
+
+    <article class="card">
+        <small>Block time</small>
+        <span class="val">@(avg > 0 ? avg.ToString("0.00", ci) : "-") <em>s</em></span>
+        <span class="note">24 h average, target @HubHandlers.SecondsPerBlock s</span>
+        @Html.Raw(Chart.Spark(pace))
+    </article>
+
+    <article class="card">
+        <small>Stakers</small>
+        @if (st != null)
+        {
+            long enabled = st.Value<long>("enabled_stakers");
+            long registered = enabled + st.Value<long>("disabled_stakers") + st.Value<long>("terminated_stakers");
+            <span class="val">@enabled<em>/@registered</em></span>
+            <span class="note">@st["missed_queue"] missed this round</span>
+            <div class="meter"><i style="width:@((registered > 0 ? enabled * 100.0 / registered : 0).ToString("0.#", ci))%"></i></div>
+        }
+        else
+        {
+            <span class="val">-</span>
+        }
+    </article>
+
+    <article class="card span2">
+        @if (st != null)
+        {
+            long produced = st.Value<long>("produced_queue");
+            long missed = st.Value<long>("missed_queue");
+            long remaining = st.Value<long>("remaining_queue");
+            var aliases = st["remaining_queue_aliases"] as JArray;
+            <header>
+                <div><small>Staker queue</small><span class="val">@produced <em>of @(produced + remaining) produced</em></span></div>
+                <a class="more-link" href="/stakers">next: <b>@(aliases != null && aliases.Count > 1 ? aliases[1].Value<string>() : "-")</b></a>
+            </header>
+            <div class="slots">
+                @for (long i = 0; i < produced + remaining; i++)
+                {
+                    string c = i < produced - missed ? "p" : i < produced ? "m" : i == produced ? "now" : null;
+                    <i class="@c"></i>
+                }
+            </div>
+            <div class="legend"><span><i style="background:var(--soft)"></i>produced</span><span><i style="background:var(--bad)"></i>missed</span><span><i style="background:var(--good)"></i>now</span><span><i style="background:var(--line)"></i>waiting</span></div>
+        }
+        else
+        {
+            <small>Staker queue</small><span class="val">-</span>
+        }
+    </article>
+
+    <article class="card span2 tall">
+        <header><small>Latest blocks</small><a class="more-link" href="/explorer">Explorer →</a></header>
+        <table>
+            <tr><th>Height</th><th>Staker</th><th class="num">Tx</th><th class="num">Age</th></tr>
+            @foreach (var b in recent.AsEnumerable().Reverse().Take(9))
+            {
+                <tr>
+                    <td><a href="/block/@b["height"]">@Fmt.N(b["height"].Value<long>())</a></td>
+                    <td class="muted">@(b.Value<string>("staker"))</td>
+                    <td class="num">@b["tx"]</td>
+                    <td class="num dim">@Fmt.Ago(b["time"].Value<long>())</td>
+                </tr>
+            }
+        </table>
+    </article>
+
+    <article class="card span2">
+        <small>Explore</small>
+        <div class="go">
+            <a href="/rich">Rich list<span>Top holders and concentration</span></a>
+            <a href="/stats">Network stats<span>Supply, reward and history</span></a>
+            <a href="/dragons">StealthDragons<span>Multiplayer card game</span></a>
+            <a href="/wallets">Wallets<span>Official downloads</span></a>
+        </div>
+    </article>
+</section>

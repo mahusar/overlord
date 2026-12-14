@@ -13,7 +13,7 @@ through Tor and cached, so visitors never reach CoinPaprika or GitHub themselves
 Linux, beside a synced Stealth daemon with the explore API on. Building needs
 `xst-dotnet` checked out next to this repo.
 
-**1. Build it** (on any machine with the .NET 8 SDK):
+**1. Build it** (on any machine with the .NET 10 SDK):
 
     cd src/web
     dotnet publish -c Release -r linux-x64 --self-contained false \
@@ -25,7 +25,7 @@ Linux, beside a synced Stealth daemon with the explore API on. Building needs
 
 **3. The ASP.NET Core 8 runtime**, once, on the server:
 
-    sudo apt update && sudo apt install -y aspnetcore-runtime-8.0
+    sudo apt update && sudo apt install -y aspnetcore-runtime-10.0
 
 **4. Run it.** The credentials are the `rpcuser` and `rpcpassword` from
 `StealthCoin.conf`:
@@ -54,7 +54,7 @@ Tor reaches it locally.
 ## Requirements
 
 StealthCoind v3.3.5.0 or newer with the explore API on, `xst-dotnet` beside this
-repo, .NET 8 SDK to build, ASP.NET Core 8 runtime and Tor on the server.
+repo, .NET 10 SDK to build, ASP.NET Core 10 runtime and Tor on the server.
 
 ## Status
 

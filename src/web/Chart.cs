@@ -76,6 +76,20 @@ public static class Chart
         return html.ToString();
     }
 
+    public static string Spark(IReadOnlyList<double> ys, double width = 300, double height = 40)
+    {
+        if (ys.Count < 2) return "";
+        double lo = ys.Min(), hi = ys.Max();
+        if (hi - lo < 1e-12) { lo -= 1; hi += 1; }
+        var points = new List<(double X, double Y)>();
+        for (int i = 0; i < ys.Count; i++)
+        {
+            points.Add((i * width / (ys.Count - 1), 3 + (1 - (ys[i] - lo) / (hi - lo)) * (height - 6)));
+        }
+        return "<svg class=\"spark\" viewBox=\"0 0 " + F(width) + " " + F(height) + "\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path d=\"M"
+            + F(points[0].X) + "," + F(points[0].Y) + Smooth(points, 0, height) + "\"/></svg>";
+    }
+
     private static string Smooth(List<(double X, double Y)> p, double ceiling, double floor)
     {
         var path = new StringBuilder();
