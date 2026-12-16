@@ -11,6 +11,7 @@ public sealed class TxHistory : BackgroundService
     public const int KeepDays = 31;
     private const int Hour = 3600;
     private const int Batch = 500;
+    private const int Behind = 3600;
 
     private readonly XstClient client;
     private readonly ILogger<TxHistory> log;
@@ -21,6 +22,7 @@ public sealed class TxHistory : BackgroundService
     private long bottom;
     private long bottomTime;
     private bool complete;
+    private volatile bool waiting;
 
     public TxHistory(XstClient client, ILogger<TxHistory> log)
     {
@@ -36,13 +38,14 @@ public sealed class TxHistory : BackgroundService
         public List<long> Tx = new();
         public bool Ready;
         public double Progress;
+        public bool Waiting;
     }
 
     public View Get(long period, long bucket)
     {
         long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         long from = now - period;
-        var view = new View();
+        var view = new View { Waiting = waiting };
         lock (gate)
         {
             view.Ready = complete || (bottomTime > 0 && bottomTime <= from);
@@ -74,6 +77,13 @@ public sealed class TxHistory : BackgroundService
             try
             {
                 int tip = await client.GetBlockCountAsync().ConfigureAwait(false);
+                XstBlock head = await client.GetBlockByNumberAsync(tip).ConfigureAwait(false);
+                waiting = head == null || DateTimeOffset.UtcNow.ToUnixTimeSeconds() - head.Time > Behind;
+                if (waiting)
+                {
+                    try { await Task.Delay(30000, stop); } catch (OperationCanceledException) { }
+                    continue;
+                }
                 if (top == 0) { top = tip; bottom = tip + 1; }
 
                 long next = top + 1;

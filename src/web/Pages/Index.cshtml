@@ -68,7 +68,7 @@
 }
 
 <section class="hero">
-    <p class="eyebrow">Stealth (XST) · read-only hub</p>
+    <p class="eyebrow">Stealth (XST) hub</p>
     @if (last != null)
     {
         <h1>Block <a href="/block/@last["height"]">@Fmt.N(last["height"].Value<long>())</a></h1>
@@ -97,7 +97,7 @@
                 }
                 else
                 {
-                    trouble = "Counting past transactions, " + (Model.Long.Progress * 100).ToString("0", ci) + " % of the last month done. This runs once in the background.";
+                    trouble = Model.Long.Waiting ? "Waiting for the node to catch up before counting past transactions." : "Counting past transactions, " + (Model.Long.Progress * 100).ToString("0", ci) + " % of the last month done. This runs once in the background.";
                 }
             }
             else if (Model.Volume.Ok)
