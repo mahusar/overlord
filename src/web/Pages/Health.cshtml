@@ -1,0 +1,110 @@
+@page "/health"
+@model HealthModel
+@{
+    ViewData["Title"] = "Network health";
+    ViewData["Refresh"] = 30;
+    var ci = System.Globalization.CultureInfo.InvariantCulture;
+}
+
+@if (!Model.Health.Ok)
+{
+    <div class="error">@Model.Health.Error</div>
+}
+else
+{
+    var h = Model.Health.R;
+    long produced = h.Value<long>("recentproduced"), missed = h.Value<long>("recentmissed");
+    long recent = produced + missed;
+    double missRate = recent > 0 ? missed * 100.0 / recent : 0;
+    int peers = h.Value<int>("peers");
+    var stakers = Model.Producers.Ok ? (Model.Producers["stakers"] as JArray ?? new JArray()) : new JArray();
+    int enabled = stakers.Count(s => s.Value<bool>("enabled"));
+    // Measured against the newest block any staker made, so a node that is still catching up doesn't list everyone.
+    var times = stakers.Where(s => s["lasttime"] != null && s["lasttime"].Type != JTokenType.Null).Select(s => s.Value<long>("lasttime")).ToList();
+    long tip = times.Count > 0 ? times.Max() : 0;
+    var silent = stakers.Where(s => s.Value<bool>("enabled") && s["lasttime"] != null && s["lasttime"].Type != JTokenType.Null
+                                    && tip - s.Value<long>("lasttime") > 86400).OrderBy(s => s.Value<long>("lasttime")).ToList();
+
+    <div class="tiles four">
+        <div class="fig"><small>slots missed recently</small><b class="@(missRate > 50 ? "neg" : missRate > 20 ? "warn" : "pos")">@Fmt.Percent(missRate)</b><em>@Fmt.N(missed) of the last @Fmt.N(recent) slots</em></div>
+        <div class="fig"><small>node peers</small><b class="@(peers == 0 ? "neg" : peers < 4 ? "warn" : null)">@peers</b><em>@h["inbound"] connected in, all over Tor</em></div>
+        <div class="fig"><small>stakers enabled</small><b>@enabled</b><em>@silent.Count with no block in 24 h</em></div>
+        <div class="fig"><small>registry</small><b class="@(h.Value<bool>("replay") ? "warn" : "pos")">@(h.Value<bool>("replay") ? "Replaying" : "Live")</b><em>qPoS staker registry state</em></div>
+    </div>
+
+    var hourly = HealthModel.Hourly(h["hourly"]);
+    <div class="wavebox cc">
+        @if (hourly.Count > 1)
+        {
+            long tipTime = Model.Pace.Ok && Model.Pace["points"] is JArray pp && pp.Count > 0 ? pp[^1].Value<long>("time") : DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            long nowHour = tipTime / 3600 * 3600;
+            var hx = Enumerable.Range(0, hourly.Count).Select(i => (double)(nowHour - (hourly.Count - 1 - i) * 3600)).ToList();
+            <div class="wavehead"><span>missed slots per hour, last @hourly.Count h</span><b>@Fmt.N((long)hourly.Sum()) missed</b></div>
+            @Html.Raw(Chart.Wave(hx, hourly, v => v.ToString("0", ci), x => Fmt.Clock((long)x), true, "cc"))
+        }
+        else
+        {
+            <div class="wavehead"><span>missed slots per hour</span><b>-</b></div>
+            <p class="muted">The node doesn't report hourly misses (it needs the Explore API).</p>
+        }
+    </div>
+
+    @if (Model.Pace.Ok)
+    {
+        var pts = ((JArray)Model.Pace["points"]).ToList();
+        var px = new List<double>(); var py = new List<double>();
+        for (int i = 1; i < pts.Count; i++)
+        {
+            long dh = pts[i]["height"].Value<long>() - pts[i - 1]["height"].Value<long>();
+            px.Add(pts[i]["time"].Value<long>());
+            py.Add((pts[i]["time"].Value<long>() - pts[i - 1]["time"].Value<long>()) / (double)Math.Max(1, dh));
+        }
+        <div class="wavebox cp">
+            <div class="wavehead"><span>seconds per block, last 24 h (target 5 s)</span><b>@(py.Count > 0 ? py.Average().ToString("0.00", ci) : "-") s average</b></div>
+            @Html.Raw(Chart.Wave(px, py, v => v.ToString("0.0", ci), x => Fmt.Clock((long)x), false, "cp"))
+        </div>
+    }
+
+    <div class="cols">
+        <div>
+            <h2>Node versions among peers</h2>
+            <div class="panel bars">
+                @if (h["versions"] is JObject versions && versions.Count > 0)
+                {
+                    foreach (var v in versions.Properties().OrderByDescending(p => p.Value.Value<int>()))
+                    {
+                        double share = peers > 0 ? v.Value.Value<int>() * 100.0 / peers : 0;
+                        <div><span class="mono">@(string.IsNullOrWhiteSpace(v.Name) || v.Name == "?" ? "unknown" : v.Name)</span><i style="width:@share.ToString("0.#", ci)%"></i><span class="num">@v.Value</span></div>
+                    }
+                }
+                else
+                {
+                    <p class="muted">No peers connected.</p>
+                }
+            </div>
+        </div>
+        <div>
+            <h2>Enabled stakers silent for 24 h</h2>
+            <div class="panel">
+                @if (silent.Count == 0)
+                {
+                    <p class="muted">Every enabled staker produced a block in the last 24 hours.</p>
+                }
+                else
+                {
+                    <table>
+                        <tr><th>Staker</th><th class="num">Latest block</th><th class="num">Productivity</th></tr>
+                        @foreach (var s in silent.Take(12))
+                        {
+                            <tr><td><a href="/staker/@Uri.EscapeDataString(s.Value<string>("alias"))">@s["alias"]</a></td><td class="num muted">@Fmt.Ago(s.Value<long>("lasttime"))</td><td class="num">@s["productivity"] %</td></tr>
+                        }
+                    </table>
+                    if (silent.Count > 12)
+                    {
+                        <p class="muted">and @(silent.Count - 12) more</p>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+}

@@ -1,0 +1,122 @@
+@page "/staker/{alias}"
+@model StakerModel
+@{
+    ViewData["Title"] = Model.Alias;
+    ViewData["Section"] = "Stakers";
+    ViewData["Refresh"] = 10;
+}
+
+@if (!Model.Info.Ok)
+{
+    <div class="error">@Model.Info.Error</div>
+    <p><a href="/stakers">All stakers →</a></p>
+}
+else
+{
+    var s = Model.Info["summary"];
+    long id = s.Value<long>("id");
+    long produced = s.Value<long>("produced"), missed = s.Value<long>("missed"), docked = s.Value<long>("docked"), assigned = s.Value<long>("assigned");
+    double share = assigned > 0 ? produced * 100.0 / assigned : 0;
+    var c = Model.Info["character"] as JObject;
+
+    <p class="chips">
+        @if (s.Value<bool>("enabled")) { <span class="chip ok">enabled</span> } else { <span class="chip bad">disabled</span> }
+        @if (s.Value<bool>("qualified")) { <span class="chip">qualified</span> } else { <span class="chip bad">not qualified</span> }
+        @if (Model.Info.R.Value<bool>("latest")) { <span class="chip ok">produced the latest block</span> }
+        <span class="chip">staker #@id</span>
+    </p>
+
+    @* This round: every slot this staker has, with its time *@
+    @if (Model.Queue.Ok && Model.Queue["slots"] is JArray slots)
+    {
+        long now = Model.Queue.R.Value<long>("now");
+        var mine = slots.Select((x, i) => (x, i)).Where(t => t.x.Value<long>("id") == id).ToList();
+        <div class="panel round-me">
+            @if (mine.Count == 0)
+            {
+                <p class="muted">Not in this round's queue.</p>
+            }
+            @foreach (var (x, i) in mine)
+            {
+                string state = x.Value<string>("state");
+                long? start = x.Value<long?>("start");
+                <p>
+                    This round, slot @(i + 1) of @slots.Count:
+                    @if (state == "produced") { <b class="pos">produced</b> }
+                    else if (state == "missed") { <b class="neg">missed</b> }
+                    else { <b>waiting</b> }
+                    @if (start != null)
+                    {
+                        <span class="muted">
+                            @(start > now ? Fmt.Wait(start.Value - now) : Fmt.Ago(start.Value)) · @Fmt.Clock(start.Value)
+                        </span>
+                    }
+                </p>
+            }
+        </div>
+        <br>
+    }
+
+    <div class="tiles four">
+        <div class="fig"><small>productivity</small><b>@s["productivity"] %</b><em>@Fmt.N(produced) of @Fmt.N(assigned) slots</em></div>
+        <div class="fig"><small>produced</small><b>@Fmt.N(produced)</b><em>blocks</em></div>
+        <div class="fig"><small>missed</small><b class="neg">@Fmt.N(missed)</b><em>@Fmt.N(s.Value<long>("prevmissed")) before the last reset</em></div>
+        <div class="fig"><small>docked</small><b>@Fmt.N(docked)</b><em>missed blocks that cost earnings</em></div>
+        <div class="fig"><small>earned</small><b>@Fmt.Xst(s.Value<decimal>("earned"), 0) XST</b><em>since registration</em></div>
+        <div class="fig"><small>weight</small><b>@s["weight"]</b><em>more weight, more slots</em></div>
+        <div class="fig"><small>price paid</small><b>@Fmt.Xst(s.Value<decimal>("price"), 0) XST</b><em>for the staker slot</em></div>
+        <div class="fig"><small>delegate payout</small><b>@((s.Value<long>("payout") / 1000.0).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)) %</b><em>of earnings to the delegate</em></div>
+    </div>
+    <div class="meter wide"><i style="width:@(share.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))%"></i><i class="miss" style="width:@((100 - share).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))%"></i></div>
+
+    <div class="cols">
+        <div>
+            <h2>Details</h2>
+            <div class="panel">
+                <dl>
+                    @if (s["created"] != null && s["created"].Type != JTokenType.Null)
+                    {
+                        <dt>registered</dt><dd>block <a href="/block/@s["created"]">@Fmt.N(s.Value<long>("created"))</a> · @Fmt.Day(s.Value<long>("createdtime"))</dd>
+                    }
+                    @if (Model.Info["txid"] != null)
+                    {
+                        <dt>purchase</dt><dd class="mono"><a href="/tx/@Model.Info["txid"]">@Fmt.Short(Model.Info.R.Value<string>("txid"))</a></dd>
+                    }
+                    @if (s["lastblock"] != null && s["lastblock"].Type != JTokenType.Null)
+                    {
+                        <dt>latest block</dt><dd><a href="/block/@s["lastblock"]">@Fmt.N(s.Value<long>("lastblock"))</a> · @Fmt.Ago(s.Value<long>("lasttime"))</dd>
+                    }
+                    @if (Model.Info["certified"] is JToken cert && cert.Type == JTokenType.String)
+                    {
+                        <dt>certified node</dt><dd class="mono">@cert</dd>
+                    }
+                </dl>
+            </div>
+            <h2>Keys</h2>
+            <div class="panel">
+                <dl class="keys">
+                    @foreach (var k in (Model.Info["keys"] as JObject ?? new JObject()).Properties())
+                    {
+                        <dt>@k.Name.Replace("_key", "")</dt><dd class="mono">@k.Value</dd>
+                    }
+                </dl>
+            </div>
+        </div>
+        @if (c != null)
+        {
+            <div>
+                <h2>Dragon</h2>
+                <div class="panel dragon">
+                    <p><b>@c["name"]</b> <span class="muted">"@c["nickname"]"</span></p>
+                    <p class="muted">@c["collection"] #@c["number"] of @c["of"] · art by @c["artist"]</p>
+                    @foreach (var trait in new[] { "moxie", "irreverance", "narcissism" })
+                    {
+                        long v = c.Value<long?>(trait) ?? 0;
+                        <div class="trait"><span>@(trait == "irreverance" ? "irreverence" : trait)</span><i><b style="width:@(Math.Clamp(v, 0, 100))%"></b></i><span class="num">@v</span></div>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+    <p><a href="/stakers">All stakers →</a></p>
+}

@@ -9,6 +9,7 @@
         href == "/" ? path == "/" : new[] { href }.Concat(also).Any(a => path.StartsWith(a, StringComparison.OrdinalIgnoreCase));
     var more = new (string Href, string Label, string Detail)[]
     {
+        ("/health", "Network health", "Missed slots, peers, block time"),
         ("/community", "Community", "Discord, X, Telegram, Reddit"),
         ("/wallets", "Wallets", "Official downloads"),
         ("/tools", "Tools", "Building on Stealth"),
@@ -146,6 +147,52 @@ dl > :nth-last-child(-n+2) { border-bottom: 0; }
 
 .bars div { display: grid; grid-template-columns: 90px 1fr 70px; gap: 12px; align-items: center; margin: 8px 0; font-variant-numeric: tabular-nums; }
 .bars i { display: block; height: 6px; border-radius: 3px; background: var(--soft); }
+.slots, .named { position: relative; display: grid; grid-template-columns: repeat(28, 1fr); gap: 3px; margin: 18px 0 12px; }
+.slots .s { aspect-ratio: 1; border-radius: 2px; background: var(--line); }
+.slots .s b { display: none; }
+.named { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px; }
+.named .s { padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line2); color: var(--muted); font-size: 12.5px; overflow: hidden; }
+.named .s b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.s:hover, .s:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.slots .p { background: var(--soft); } .slots .m { background: var(--bad); } .slots .now { background: var(--good); }
+.named .p { color: var(--ink); background: var(--card); }
+.named .m { color: var(--bad); border-color: rgba(235,87,87,.45); background: rgba(235,87,87,.10); }
+.named .now { color: var(--ink); border-color: var(--good); background: rgba(76,183,130,.10); }
+.named .w { opacity: .65; }
+.s .tip { display: none; position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 5; padding: 10px 14px; border: 1px solid var(--line2); border-radius: 10px; background: var(--card); box-shadow: var(--shadow); color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.s:hover .tip, .s:focus-visible .tip { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; }
+.tip strong { color: var(--ink); font-size: 13px; font-weight: 600; }
+.tip em { font-style: normal; } .st-m { color: var(--bad); } .st-p { color: var(--soft); } .st-now { color: var(--good); } .st-w { color: var(--dim); }
+:target.s { outline: 2px solid var(--ink); outline-offset: 1px; }
+.legend { display: flex; flex-wrap: wrap; gap: 16px; font: 11px var(--mono); color: var(--dim); }
+.legend i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 2px; vertical-align: -1px; }
+.legend .lp { background: var(--soft); } .legend .lm { background: var(--bad); } .legend .ln { background: var(--good); } .legend .lw { background: var(--line2); }
+@@media (max-width: 600px) { .slots { grid-template-columns: repeat(14, 1fr); } }
+.concentration { display: grid; grid-template-columns: 240px 1fr; gap: 32px; align-items: center; }
+.ring { position: relative; width: 240px; }
+.donut { display: block; width: 100%; height: auto; }
+.donut path { stroke: var(--card); stroke-width: 2; stroke-linejoin: round; fill: var(--ink); transition: opacity .15s; }
+.donut .d1 { fill-opacity: .7; } .donut .d2 { fill-opacity: .46; } .donut .d3 { fill-opacity: .28; } .donut .d4 { fill-opacity: .13; }
+.dl .d1 .sw { opacity: .7; } .dl .d2 .sw { opacity: .46; } .dl .d3 .sw { opacity: .28; } .dl .d4 .sw { opacity: .13; }
+.donut path:hover { stroke: var(--ink); }
+.ring .center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; }
+.ring .center b { font-size: 24px; font-weight: 600; letter-spacing: -.02em; } .ring .center small { color: var(--muted); font-size: 12px; }
+.dl .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--ink); vertical-align: -1px; }
+@@media (max-width: 600px) { .concentration { grid-template-columns: 1fr; justify-items: center; } }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 18px; }
+.chip { padding: 2px 10px; border: 1px solid var(--line2); border-radius: 999px; font: 12px var(--mono); color: var(--muted); }
+.chip.ok { color: var(--good); border-color: rgba(76,183,130,.4); } .chip.bad { color: var(--bad); border-color: rgba(235,87,87,.4); }
+.round-me p { margin: 12px 0; }
+.meter.wide { display: flex; gap: 2px; height: 6px; margin: 14px 0 8px; background: none; }
+.meter.wide i { display: block; height: 100%; border-radius: 3px; background: var(--ink); } .meter.wide i.miss { background: var(--bad); }
+.keys dd { word-break: break-all; font-size: 12px; }
+.dragon p { margin: 12px 0 4px; }
+.trait { display: grid; grid-template-columns: 100px 1fr 40px; gap: 12px; align-items: center; margin: 10px 0; color: var(--muted); font-size: 13px; }
+.trait i { height: 6px; border-radius: 3px; background: var(--line); } .trait i b { display: block; height: 100%; border-radius: 3px; background: var(--ink); }
+.board tr.off td { opacity: .55; }
+.board td:first-child, .board th:first-child { width: 44px; padding-right: 14px; }
+.tiles.four { grid-template-columns: repeat(4, 1fr); }
+@@media (max-width: 900px) { .tiles.four { grid-template-columns: repeat(2, 1fr); } }
 .queue { display: flex; flex-wrap: wrap; gap: 6px; padding: 14px 0; margin: 0; list-style: none; }
 .queue li { padding: 3px 10px; border: 1px solid var(--line2); border-radius: 6px; font-size: 13px; color: var(--muted); }
 .queue li.next { color: var(--ink); border-color: var(--good); }
@@ -174,7 +221,7 @@ footer.foot a { color: var(--muted); }
       <a href="/" class="@(On("/") ? "on" : null)">Overview</a>
       <a href="/explorer" class="@(On("/explorer", "/block", "/tx", "/address", "/rich", "/search") ? "on" : null)">Explorer</a>
       <a href="/stats" class="@(On("/stats") ? "on" : null)">Stats</a>
-      <a href="/stakers" class="@(On("/stakers") ? "on" : null)">Stakers</a>
+      <a href="/stakers" class="@(On("/stakers", "/staker/") ? "on" : null)">Stakers</a>
       <a href="/market" class="@(On("/market") ? "on" : null)">Market</a>
       <a href="/news" class="@(On("/news") ? "on" : null)">News</a>
       <details class="@(moreOn ? "on" : null)"><summary>More</summary>

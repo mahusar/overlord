@@ -77,6 +77,11 @@ namespace Overlord
             dispatcher.Register(HubQueries.Registry, Registry);
             dispatcher.Register(HubQueries.Volume, Volume);
             dispatcher.Register(HubQueries.Holders, Holders);
+            dispatcher.Register(HubQueries.Queue, Queue);
+            dispatcher.Register(HubQueries.Producer, Producer);
+            dispatcher.Register(HubQueries.Producers, Producers);
+            dispatcher.Register(HubQueries.SlotPrice, SlotPrice);
+            dispatcher.Register(HubQueries.Health, Health);
 
             foreach (string query in dispatcher.Registered)
             {
@@ -377,6 +382,235 @@ namespace Overlord
                 addresses = addresses,
                 mempool = waiting,
                 stakers = stakers
+            };
+        }
+
+        private async Task<object> Queue(HubRequest request)
+        {
+            JToken summary = await client.GetQueueSummaryAsync().ConfigureAwait(false);
+            JToken all = await client.GetStakersByIdAsync().ConfigureAwait(false);
+
+            var byId = new Dictionary<long, JToken>();
+            if (all is JArray list)
+            {
+                foreach (JToken s in list)
+                {
+                    byId[s.Value<long>("id")] = s;
+                }
+            }
+
+            JArray times = null;
+            try
+            {
+                times = (await client.GetQPoSInfoAsync().ConfigureAwait(false))?["queue"] as JArray;
+            }
+            catch (XstRpcException)
+            {
+            }
+
+            var slots = new List<object>();
+            string text = summary.Value<string>("slots") ?? "";
+            foreach (string part in text.Split(',', StringSplitOptions.RemoveEmptyEntries))
+            {
+                int colon = part.IndexOf(':');
+                if (colon < 2 || !long.TryParse(part.Substring(colon + 1), out long id)) continue;
+                string state = part[0] == '+' ? "produced" : part[0] == 'x' ? "missed" : "waiting";
+                byId.TryGetValue(id, out JToken s);
+                JToken time = times != null && slots.Count < times.Count && times[slots.Count].Value<long>("id") == id ? times[slots.Count] : null;
+                slots.Add(new
+                {
+                    id = id,
+                    start = time?.Value<long?>("start_time"),
+                    end = time?.Value<long?>("end_time"),
+                    state = state,
+                    alias = s?.Value<string>("alias") ?? "#" + id,
+                    productivity = s?.Value<string>("percent_productivity"),
+                    produced = s?.Value<long?>("blocks_produced"),
+                    missed = s?.Value<long?>("blocks_missed"),
+                    earned = s?.Value<decimal?>("total_earned"),
+                    weight = s?.Value<long?>("weight")
+                });
+            }
+
+            return new
+            {
+                height = summary.Value<long>("height"),
+                current = summary.Value<long>("current_slot"),
+                now = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+                size = summary.Value<long>("size"),
+                slots = slots
+            };
+        }
+
+        public const int MaxAliasLength = 32;
+        public const int HealthHours = 48;
+
+        private static void RequireAlias(string value)
+        {
+            if (value.Length < 1 || value.Length > MaxAliasLength)
+            {
+                throw new ArgumentException("alias length is out of range");
+            }
+            foreach (char c in value)
+            {
+                bool ok = char.IsAsciiLetterOrDigit(c) || c == ' ' || c == '_' || c == '-' || c == '.';
+                if (!ok)
+                {
+                    throw new ArgumentException("alias has a character that is not allowed");
+                }
+            }
+        }
+
+        private static object Compact(JToken s)
+        {
+            return new
+            {
+                alias = s.Value<string>("alias"),
+                id = s.Value<long>("id"),
+                enabled = s.Value<bool?>("enabled") ?? false,
+                qualified = s.Value<bool?>("qualified") ?? false,
+                weight = s.Value<long?>("weight") ?? 0,
+                price = s.Value<decimal?>("price") ?? 0,
+                earned = s.Value<decimal?>("total_earned") ?? 0,
+                produced = s.Value<long?>("blocks_produced") ?? 0,
+                missed = s.Value<long?>("blocks_missed") ?? 0,
+                docked = s.Value<long?>("blocks_docked") ?? 0,
+                assigned = s.Value<long?>("blocks_assigned") ?? 0,
+                prevmissed = s.Value<long?>("prev_blocks_missed") ?? 0,
+                productivity = s.Value<string>("percent_productivity"),
+                payout = s.Value<long?>("delegate_payout_pcm") ?? 0,
+                created = s["block_created"]?.Value<long?>("height"),
+                createdtime = s["block_created"]?.Value<long?>("time"),
+                lastblock = s["most_recent_block"]?.Value<long?>("height"),
+                lasttime = s["most_recent_block"]?.Value<long?>("time"),
+                character = s["character"]?.Value<string>("full_name")
+            };
+        }
+
+        private async Task<object> Producer(HubRequest request)
+        {
+            string alias = RequiredString(request, "alias");
+            RequireAlias(alias);
+            JToken s = await client.GetStakerInfoAsync(alias).ConfigureAwait(false);
+            if (s == null || s.Type != JTokenType.Object)
+            {
+                throw new ArgumentException("no staker has that alias");
+            }
+            JToken character = s["character"];
+            return new
+            {
+                summary = Compact(s),
+                keys = s["keys"],
+                txid = s.Value<string>("txid_created"),
+                vout = s.Value<long?>("vout_created"),
+                version = s.Value<long?>("version"),
+                latest = s.Value<bool?>("latest_assignment") ?? false,
+                certified = s["meta"]?.Value<string>("certified_node"),
+                character = character == null || character.Type != JTokenType.Object ? null : new
+                {
+                    name = character.Value<string>("full_name"),
+                    nickname = character.Value<string>("nickname"),
+                    collection = character.Value<string>("collection"),
+                    number = character.Value<long?>("number"),
+                    of = character.Value<long?>("of"),
+                    artist = character.Value<string>("artist"),
+                    moxie = character.Value<long?>("moxie"),
+                    irreverance = character.Value<long?>("irreverance"),
+                    narcissism = character.Value<long?>("narcissism")
+                }
+            };
+        }
+
+        private async Task<object> Producers(HubRequest request)
+        {
+            var list = new List<object>();
+            if (await client.GetStakersByIdAsync().ConfigureAwait(false) is JArray all)
+            {
+                foreach (JToken s in all)
+                {
+                    list.Add(Compact(s));
+                }
+            }
+            return new { stakers = list };
+        }
+
+        private async Task<object> SlotPrice(HubRequest request)
+        {
+            JToken p = await client.InvokeAsync("getstakerpriceinfo", 1).ConfigureAwait(false);
+            return new
+            {
+                next = p.Value<decimal?>("next_staker_price"),
+                newest = p.Value<decimal?>("newest_staker_price"),
+                qualified = p.Value<long?>("qualified_stakers"),
+                moneysupply = p.Value<decimal?>("moneysupply"),
+                inflation = p.Value<decimal?>("inflation_percent"),
+                roiweeks = p.Value<long?>("weeks_to_roi"),
+                roidays = p.Value<long?>("days_to_roi"),
+                roiyears = p.Value<decimal?>("years_to_roi"),
+                prices = p["prices"],
+                weekly = p["weekly_earnings"],
+                cumulative = p["weekly_cumulative_earnings"]
+            };
+        }
+
+        private async Task<object> Health(HubRequest request)
+        {
+            JToken hourly = null;
+            try
+            {
+                hourly = await client.InvokeAsync("gethourlymissed", HealthHours).ConfigureAwait(false);
+            }
+            catch (XstRpcException)
+            {
+            }
+
+            long produced = 0, missed = 0;
+            bool replay = false;
+            try
+            {
+                JToken q = await client.GetQPoSInfoAsync().ConfigureAwait(false);
+                replay = q.Value<bool?>("in_replay") ?? false;
+                foreach (char c in q.Value<string>("recent_blocks") ?? "")
+                {
+                    int bits = Convert.ToInt32(c.ToString(), 16);
+                    for (int b = 0; b < 4; b++)
+                    {
+                        if ((bits & (1 << b)) != 0) produced++; else missed++;
+                    }
+                }
+            }
+            catch (Exception e) when (e is XstRpcException || e is FormatException)
+            {
+            }
+
+            var versions = new SortedDictionary<string, int>(StringComparer.Ordinal);
+            int inbound = 0, total = 0;
+            try
+            {
+                if (await client.InvokeAsync("getpeerinfo").ConfigureAwait(false) is JArray peers)
+                {
+                    foreach (JToken peer in peers)
+                    {
+                        total++;
+                        if (peer.Value<bool?>("inbound") == true) inbound++;
+                        string v = (peer.Value<string>("subver") ?? "?").Trim('/');
+                        versions[v] = versions.TryGetValue(v, out int n) ? n + 1 : 1;
+                    }
+                }
+            }
+            catch (XstRpcException)
+            {
+            }
+
+            return new
+            {
+                hourly = hourly,
+                recentproduced = produced,
+                recentmissed = missed,
+                replay = replay,
+                peers = total,
+                inbound = inbound,
+                versions = versions
             };
         }
 

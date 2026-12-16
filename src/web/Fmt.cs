@@ -28,6 +28,9 @@ public static class Fmt
     public static string Clock(long unix) =>
         DateTimeOffset.FromUnixTimeSeconds(unix).UtcDateTime.ToString("MMM d HH:mm", C);
 
+    public static string Wait(long seconds) =>
+        seconds < 0 ? "now" : seconds < 90 ? "in " + seconds + " s" : seconds < 5400 ? "in " + seconds / 60 + " min " + seconds % 60 + " s" : "in " + seconds / 3600 + " h " + seconds % 3600 / 60 + " min";
+
     public static string Ago(long unix)
     {
         long seconds = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - unix;

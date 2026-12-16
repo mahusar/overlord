@@ -28,6 +28,7 @@ public class IndexModel : PageModel
 
     public (string Key, string Label, int Period, int Bucket) Range;
     public Answer Stats;
+    public Answer Queue;
     public Answer Recent;
     public Answer Pace;
     public Answer Volume;
@@ -38,6 +39,7 @@ public class IndexModel : PageModel
         if (Range.Key == null) Range = Ranges[2];
 
         Stats = await chain.Ask(HubQueries.ChainStats, null, 5);
+        Queue = await chain.Ask(HubQueries.Queue, null, 5);
         Recent = await chain.Ask(HubQueries.Series, new JObject { ["points"] = 60, ["spacing"] = 1 }, 5);
         Pace = await chain.Ask(HubQueries.Series, new JObject { ["points"] = 49, ["spacing"] = 360 }, 120);
         if (Range.Bucket > 0)

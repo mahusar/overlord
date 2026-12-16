@@ -18,6 +18,11 @@ namespace Overlord
         public const string Registry = "registry";
         public const string Volume = "volume";
         public const string Holders = "holders";
+        public const string Queue = "queue";
+        public const string Producer = "producer";
+        public const string Producers = "producers";
+        public const string SlotPrice = "slotprice";
+        public const string Health = "health";
 
         private static readonly HashSet<string> allowed = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -33,7 +38,12 @@ namespace Overlord
             Series,
             Registry,
             Volume,
-            Holders
+            Holders,
+            Queue,
+            Producer,
+            Producers,
+            SlotPrice,
+            Health
         };
 
         private static readonly string[] forbiddenFragments =

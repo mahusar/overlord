@@ -25,19 +25,71 @@ else
     <div class="rotation">
         <div class="fig"><small>latest</small><b>@(st.Value<string>("latest_staker_alias"))</b><em>block <a href="/block/@st["latest_block_height"]">@Fmt.N(st.Value<long>("latest_block_height"))</a></em></div>
         <div class="fig"><small>next</small><b class="pos">@(queue.Count > 1 ? queue[1].Value<string>() : "-")</b><em>expected in about 5 s</em></div>
-        <div class="fig"><small>this round</small><b>@st["produced_queue"] of @(st.Value<long>("produced_queue") + st.Value<long>("remaining_queue"))</b><em>@st["missed_queue"] missed</em></div>
+        <div class="fig"><small>this round</small><b>@st["produced_queue"] produced</b><em><span class="neg">@st["missed_queue"] missed</span> · @st["remaining_queue"] to go</em></div>
         <div class="fig"><small>next staker slot costs</small><b>@Amount("next_staker_price")</b><em>newest paid @Amount("newest_staker_price")</em></div>
     </div>
 
-    <h2>Queue for the rest of this round</h2>
-    <div class="panel">
-        <ol class="queue">
-            @for (int i = 1; i < queue.Count; i++)
-            {
-                <li class="@(i == 1 ? "next" : null)">@(queue[i].Value<string>())</li>
-            }
-        </ol>
-    </div>
+    <h2>This round</h2>
+    @if (Model.Queue.Ok)
+    {
+        ViewData["QueueClass"] = "named";
+        <div class="panel"><partial name="_Queue" model="Model.Queue.R" view-data="ViewData" /></div>
+    }
+    else
+    {
+        <div class="panel">
+            <ol class="queue">
+                @for (int i = 1; i < queue.Count; i++)
+                {
+                    <li class="@(i == 1 ? "next" : null)">@(queue[i].Value<string>())</li>
+                }
+            </ol>
+        </div>
+    }
+
+    @if (Model.Queue.Ok && Model.Queue["slots"] is JArray qs)
+    {
+        long now = Model.Queue.R.Value<long>("now");
+        var next = qs.Where(x => x.Value<string>("state") == "waiting" && x["start"] != null && x["start"].Type != JTokenType.Null && x.Value<long>("start") >= now - 5).Take(8).ToList();
+        if (next.Count > 0)
+        {
+            <h2>Coming up</h2>
+            <div class="panel">
+                <table>
+                    <tr><th>Staker</th><th class="num">Slot starts</th><th class="num">When</th></tr>
+                    @foreach (var x in next)
+                    {
+                        long start = x.Value<long>("start");
+                        <tr><td><a href="/staker/@Uri.EscapeDataString(x.Value<string>("alias"))">@x["alias"]</a></td><td class="num mono">@Fmt.Clock(start)</td><td class="num muted">@Fmt.Wait(start - now)</td></tr>
+                    }
+                </table>
+            </div>
+        }
+    }
+
+    @if (Model.Price.Ok)
+    {
+        var p = Model.Price.R;
+        var ci = System.Globalization.CultureInfo.InvariantCulture;
+        decimal nextPrice = p.Value<decimal?>("next") ?? 0;
+        <h2>Buying a staker slot</h2>
+        <div class="tiles four">
+            <div class="fig"><small>next slot costs</small><b>@Fmt.Xst(nextPrice, 0) XST</b><em>newest paid @Fmt.Xst(p.Value<decimal?>("newest") ?? 0, 0) XST</em></div>
+            <div class="fig"><small>earns it back in</small><b>@((p.Value<decimal?>("roiyears") ?? 0).ToString("0.0", ci)) years</b><em>@Fmt.N(p.Value<long?>("roiweeks") ?? 0) weeks, at today's rewards</em></div>
+            <div class="fig"><small>inflation</small><b>@((p.Value<decimal?>("inflation") ?? 0).ToString("0.##", ci)) %</b><em>new XST per year, shared by stakers</em></div>
+            <div class="fig"><small>qualified stakers</small><b>@p["qualified"]</b><em>the price rises with each new one</em></div>
+        </div>
+        if (p["cumulative"] is JArray cum && cum.Count > 1 && nextPrice > 0)
+        {
+            var weeks = Enumerable.Range(1, cum.Count).Select(w => (double)w).ToList();
+            var earned = cum.Select(v => (double)v.Value<decimal>()).ToList();
+            <div class="wavebox cg">
+                <div class="wavehead"><span>what a slot bought now would earn, week by week (XST)</span><b>@Fmt.Xst((decimal)earned[^1], 0) XST after @cum.Count weeks</b></div>
+                @Html.Raw(Chart.Wave(weeks, earned, v => v.ToString("#,0", ci), x => "week " + x.ToString("0", ci), true, "cg"))
+            </div>
+            <p class="muted">The slot pays for itself once the line passes @Fmt.Xst(nextPrice, 0) XST. Earnings assume the current reward, staker count and full productivity; missed slots earn nothing.</p>
+        }
+    }
 
     <div class="cols">
         <div>
@@ -64,4 +116,44 @@ else
             </div>
         </div>
     </div>
+
+    <h2>Leaderboard</h2>
+    <div class="ranges">
+        @foreach (var (key, label) in StakersModel.Sorts)
+        {
+            if (key == Model.Sort) { <span>@label</span> } else { <a href="?sort=@key@(Model.All ? "&show=all" : "")">@label</a> }
+        }
+    </div>
+    <div class="ranges">
+        @if (Model.All) { <a href="?sort=@Model.Sort">Enabled</a><span>All</span> } else { <span>Enabled</span><a href="?sort=@Model.Sort&show=all">All</a> }
+    </div>
+    @if (!Model.List.Ok)
+    {
+        <div class="error">@Model.List.Error</div>
+    }
+    else
+    {
+        <div class="panel">
+            <table class="board">
+                <tr><th class="num">#</th><th>Staker</th><th class="num">Productivity</th><th class="num">Produced</th><th class="num">Missed</th><th class="num">Earned (XST)</th><th class="num">Weight</th><th class="num">Price (XST)</th><th class="num">Latest block</th></tr>
+                @{ int rank = 0; }
+                @foreach (var r in Model.Ranked())
+                {
+                    rank++;
+                    string alias = r.Value<string>("alias");
+                    <tr class="@(r.Value<bool>("enabled") ? null : "off")">
+                        <td class="num muted">@rank</td>
+                        <td><a href="/staker/@Uri.EscapeDataString(alias)">@alias</a>@if (!r.Value<bool>("enabled")) { <span class="muted"> · disabled</span> }</td>
+                        <td class="num">@r["productivity"] %</td>
+                        <td class="num">@Fmt.N(r.Value<long>("produced"))</td>
+                        <td class="num neg">@Fmt.N(r.Value<long>("missed"))</td>
+                        <td class="num">@Fmt.Xst(r.Value<decimal>("earned"), 0)</td>
+                        <td class="num">@r["weight"]</td>
+                        <td class="num">@Fmt.Xst(r.Value<decimal>("price"), 0)</td>
+                        <td class="num muted">@(r["lasttime"] != null && r["lasttime"].Type != JTokenType.Null ? Fmt.Ago(r.Value<long>("lasttime")) : "-")</td>
+                    </tr>
+                }
+            </table>
+        </div>
+    }
 }

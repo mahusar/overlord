@@ -21,15 +21,39 @@ else
         Held is higher because it includes staker earnings recorded in the qPoS ledger, which never sat in a transaction output.
     </p>
 
-    <h2>Concentration, share of the @Fmt.Xst(held, 0) XST held</h2>
-    <div class="panel bars">
-        @foreach (int top in RichModel.Buckets)
+    <h2>Who holds the @Fmt.Xst(held, 0) XST</h2>
+    {
+        var cuts = new[] { (0, 10, "Top 10"), (10, 50, "11 – 50"), (50, 250, "51 – 250"), (250, 1000, "251 – 1,000") };
+        var parts = new List<(string Label, double Value)>();
+        decimal counted = 0;
+        foreach (var (from, to, label) in cuts)
         {
-            decimal sum = rows.Take(top).Sum(r => r.Value<decimal>("balance"));
-            double share = held > 0 ? (double)(sum / held) * 100 : 0;
-            <div><span>top @top</span><i style="width:@(share.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></i><span class="num">@Fmt.Percent(share)</span></div>
+            decimal sum = rows.Skip(from).Take(to - from).Sum(r => r.Value<decimal>("balance"));
+            counted += sum;
+            parts.Add((label, (double)sum));
         }
-    </div>
+        parts.Add(("Everyone else", (double)Math.Max(held - counted, 0)));
+        double top10 = held > 0 ? parts[0].Value / (double)held * 100 : 0;
+
+        <div class="panel concentration">
+            <div class="ring">
+                @Html.Raw(Chart.Donut(parts))
+                <div class="center"><b>@Fmt.Percent(top10)</b><small>held by top 10</small></div>
+            </div>
+            <table class="dl">
+                <tr><th></th><th>Addresses</th><th class="num">XST</th><th class="num">Share</th></tr>
+                @for (int i = 0; i < parts.Count; i++)
+                {
+                    <tr class="d@(i)">
+                        <td><i class="sw"></i></td>
+                        <td>@parts[i].Label</td>
+                        <td class="num">@Fmt.Xst((decimal)parts[i].Value, 0)</td>
+                        <td class="num">@Fmt.Percent(held > 0 ? parts[i].Value / (double)held * 100 : 0)</td>
+                    </tr>
+                }
+            </table>
+        </div>
+    }
 
     <h2>Top @Model.Shown</h2>
     <div class="ranges">

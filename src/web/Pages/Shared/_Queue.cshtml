@@ -1,0 +1,37 @@
+@model JToken
+@{
+    var slots = Model["slots"] as JArray ?? new JArray();
+    long current = Model.Value<long>("current");
+    string css = ViewData["QueueClass"] as string ?? "slots";
+}
+<div class="@css">
+    @for (int i = 0; i < slots.Count; i++)
+    {
+        var s = slots[i];
+        string state = s.Value<string>("state");
+        string c = state == "produced" ? "p" : state == "missed" ? "m" : i == current + 1 ? "now" : "w";
+        string label = state == "waiting" ? (i == current + 1 ? "next" : "waiting") : state;
+        long? produced = s.Value<long?>("produced"), missed = s.Value<long?>("missed");
+        decimal? earned = s.Value<decimal?>("earned");
+        <a class="s @c" href="/staker/@Uri.EscapeDataString(s.Value<string>("alias"))" id="s@(i)" aria-label="@s["alias"], @label">
+            <b>@s["alias"]</b>
+            <span class="tip">
+                <strong>@s["alias"]</strong> <em class="st-@c">@label</em>
+                <span>slot @(i + 1) of @slots.Count@(s["start"] != null && s["start"].Type != JTokenType.Null ? " · " + Fmt.Clock(s.Value<long>("start")) : "")</span>
+                @if (s["productivity"] != null && s["productivity"].Type != JTokenType.Null)
+                {
+                    <span>@s["productivity"] % productive</span>
+                }
+                @if (produced != null)
+                {
+                    <span>@Fmt.N(produced.Value) produced · @Fmt.N(missed ?? 0) missed</span>
+                }
+                @if (earned != null)
+                {
+                    <span>@Fmt.Xst(earned.Value, 0) XST earned</span>
+                }
+            </span>
+        </a>
+    }
+</div>
+<div class="legend"><span><i class="lp"></i>produced</span><span><i class="lm"></i>missed</span><span><i class="ln"></i>next</span><span><i class="lw"></i>waiting</span></div>

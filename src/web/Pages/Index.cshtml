@@ -56,11 +56,6 @@
 .card .plot { margin-top: 14px; }
 .meter { height: 4px; margin-top: 16px; border-radius: 2px; background: var(--line); }
 .meter i { display: block; height: 100%; border-radius: 2px; background: var(--ink); }
-.slots { display: grid; grid-template-columns: repeat(29, 1fr); gap: 3px; margin: 18px 0 12px; }
-.slots i { aspect-ratio: 1; border-radius: 2px; background: var(--line); }
-.slots .p { background: var(--soft); } .slots .m { background: var(--bad); } .slots .now { background: var(--good); }
-.legend { display: flex; gap: 16px; font: 11px var(--mono); color: var(--dim); }
-.legend i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 2px; vertical-align: -1px; }
 .more-link { font-size: 13px; color: var(--muted); }
 .card table { margin-top: 6px; }
 .go { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; margin-top: 4px; }
@@ -68,7 +63,7 @@
 .go a:nth-child(-n+2) { border-top: 0; }
 .go a span { display: block; color: var(--dim); font-size: 13px; }
 @@media (max-width: 960px) { .bento { grid-template-columns: 1fr 1fr; } }
-@@media (max-width: 600px) { .bento { grid-template-columns: 1fr; } .span2 { grid-column: auto; } .slots { grid-template-columns: repeat(17, 1fr); } .hero h1 { font-size: 34px; } }
+@@media (max-width: 600px) { .bento { grid-template-columns: 1fr; } .span2 { grid-column: auto; } .hero h1 { font-size: 34px; } }
 </style>
 }
 
@@ -188,17 +183,13 @@
             long remaining = st.Value<long>("remaining_queue");
             var aliases = st["remaining_queue_aliases"] as JArray;
             <header>
-                <div><small>Staker queue</small><span class="val">@produced <em>of @(produced + remaining) produced</em></span></div>
+                <div><small>Staker queue</small><span class="val">@produced <em>produced · <span class="neg">@missed missed</span> · @remaining to go</em></span></div>
                 <a class="more-link" href="/stakers">next: <b>@(aliases != null && aliases.Count > 1 ? aliases[1].Value<string>() : "-")</b></a>
             </header>
-            <div class="slots">
-                @for (long i = 0; i < produced + remaining; i++)
-                {
-                    string c = i < produced - missed ? "p" : i < produced ? "m" : i == produced ? "now" : null;
-                    <i class="@c"></i>
-                }
-            </div>
-            <div class="legend"><span><i style="background:var(--soft)"></i>produced</span><span><i style="background:var(--bad)"></i>missed</span><span><i style="background:var(--good)"></i>now</span><span><i style="background:var(--line)"></i>waiting</span></div>
+            @if (Model.Queue.Ok)
+            {
+                <partial name="_Queue" model="Model.Queue.R" />
+            }
         }
         else
         {
