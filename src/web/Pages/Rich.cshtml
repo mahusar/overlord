@@ -2,8 +2,10 @@
 @model RichModel
 @{
     ViewData["Search"] = true;
-    ViewData["Title"] = "Rich list";
+    ViewData["Title"] = "Stealth Explorer";
 }
+
+<nav class="tabs"><a href="/stats">Network stats</a><a href="/explorer">Latest blocks</a><span>Rich list</span></nav>
 
 
 @if (!Model.List.Ok)
@@ -15,15 +17,22 @@ else
     var l = Model.List;
     var rows = (JArray)l["rows"];
     decimal held = l["total"].Value<decimal>();
+    decimal supply = l["moneysupply"].Value<decimal>();
+    bool partial = supply > 0 && held < supply / 2;
 
     <p class="muted">
-        @Fmt.N(l["addresses"].Value<long>()) addresses hold @Fmt.Xst(held, 0) XST · money supply @Fmt.Xst(l["moneysupply"].Value<decimal>(), 0) XST.
-        Held is higher because it includes staker earnings recorded in the qPoS ledger, which never sat in a transaction output.
+        @Fmt.N(l["addresses"].Value<long>()) addresses hold @Fmt.Xst(held, 0) XST · money supply @Fmt.Xst(supply, 0) XST.
+        @if (!partial) { <text>Held is higher because it includes staker earnings recorded in the qPoS ledger, which never sat in a transaction output.</text> }
     </p>
 
-    <h2>Who holds the @Fmt.Xst(held, 0) XST</h2>
+    if (partial)
     {
-        var cuts = new[] { (0, 10, "Top 10"), (10, 50, "11 – 50"), (50, 250, "51 – 250"), (250, 1000, "251 – 1,000") };
+        <div class="error">The node is still building its address index, so this list covers only part of the coins. The chart comes back once the node is in sync.</div>
+    }
+    else
+    {
+    <h2>Who holds the @Fmt.Xst(held, 0) XST</h2>
+        var cuts = RichModel.Bands.Take(RichModel.Bands.Length - 1);
         var parts = new List<(string Label, double Value)>();
         decimal counted = 0;
         foreach (var (from, to, label) in cuts)
@@ -32,21 +41,21 @@ else
             counted += sum;
             parts.Add((label, (double)sum));
         }
-        parts.Add(("Everyone else", (double)Math.Max(held - counted, 0)));
+        parts.Add((RichModel.Bands[^1].Label, (double)Math.Max(held - counted, 0)));
         double top10 = held > 0 ? parts[0].Value / (double)held * 100 : 0;
 
         <div class="panel concentration">
             <div class="ring">
-                @Html.Raw(Chart.Donut(parts))
+                @Html.Raw(Chart.Donut(parts, link: i => "?band=" + i + "#holders", selected: Model.Band))
                 <div class="center"><b>@Fmt.Percent(top10)</b><small>held by top 10</small></div>
             </div>
             <table class="dl">
                 <tr><th></th><th>Addresses</th><th class="num">XST</th><th class="num">Share</th></tr>
                 @for (int i = 0; i < parts.Count; i++)
                 {
-                    <tr class="d@(i)">
+                    <tr class="d@(i)@(i == Model.Band ? " sel" : "")">
                         <td><i class="sw"></i></td>
-                        <td>@parts[i].Label</td>
+                        <td><a href="?band=@i#holders">@parts[i].Label</a></td>
                         <td class="num">@Fmt.Xst((decimal)parts[i].Value, 0)</td>
                         <td class="num">@Fmt.Percent(held > 0 ? parts[i].Value / (double)held * 100 : 0)</td>
                     </tr>
@@ -55,18 +64,34 @@ else
         </div>
     }
 
-    <h2>Top @Model.Shown</h2>
-    <div class="ranges">
-        @foreach (int size in RichModel.Sizes)
-        {
-            if (size == Model.Shown) { <span>@size</span> } else { <a href="?n=@size">@size</a> }
-        }
-    </div>
+    IEnumerable<JToken> shown;
+    int rank;
+    if (Model.Band >= 0)
+    {
+        var b = RichModel.Bands[Model.Band];
+        bool rest = Model.Band == RichModel.Bands.Length - 1;
+        shown = rest ? (Model.Rest?.Ok == true ? (JArray)Model.Rest["rows"] : new JArray()) : rows.Skip(b.From).Take(b.To - b.From);
+        rank = b.From;
+        <h2 id="holders">@b.Label</h2>
+        <div class="ranges"><a href="?n=@Model.Shown">Back to top @Model.Shown</a></div>
+        if (rest && l["addresses"].Value<long>() > 2000) { <p class="muted">The first 1,000 of them, by balance.</p> }
+    }
+    else
+    {
+        shown = rows.Take(Model.Shown);
+        rank = 0;
+        <h2 id="holders">Top @Model.Shown</h2>
+        <div class="ranges">
+            @foreach (int size in RichModel.Sizes)
+            {
+                if (size == Model.Shown) { <span>@size</span> } else { <a href="?n=@size">@size</a> }
+            }
+        </div>
+    }
     <div class="panel">
         <table>
             <tr><th class="num">#</th><th>Address</th><th class="num">Balance (XST)</th><th class="num">Share</th></tr>
-            @{ int rank = 0; }
-            @foreach (JToken r in rows.Take(Model.Shown))
+            @foreach (JToken r in shown)
             {
                 rank++;
                 decimal balance = r.Value<decimal>("balance");

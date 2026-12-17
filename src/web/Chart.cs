@@ -90,7 +90,7 @@ public static class Chart
             + F(points[0].X) + "," + F(points[0].Y) + Smooth(points, 0, height) + "\"/></svg>";
     }
 
-    public static string Donut(IReadOnlyList<(string Label, double Value)> parts, double size = 220, double thickness = 34)
+    public static string Donut(IReadOnlyList<(string Label, double Value)> parts, double size = 220, double thickness = 34, Func<int, string> link = null, int selected = -1)
     {
         double total = parts.Sum(p => Math.Max(p.Value, 0));
         if (total <= 0) return "";
@@ -106,12 +106,14 @@ public static class Chart
             angle = a1;
             int large = sweep > Math.PI ? 1 : 0;
             string P(double rad, double a) => F(c + rad * Math.Cos(a)) + "," + F(c + rad * Math.Sin(a));
-            svg.Append("<path class=\"d").Append(i).Append("\" d=\"M").Append(P(r, a0))
+            if (link != null) svg.Append("<a href=\"").Append(System.Net.WebUtility.HtmlEncode(link(i))).Append("\">");
+            svg.Append("<path class=\"d").Append(i).Append(i == selected ? " sel" : "").Append("\" d=\"M").Append(P(r, a0))
                .Append(" A").Append(F(r)).Append(',').Append(F(r)).Append(" 0 ").Append(large).Append(" 1 ").Append(P(r, a1))
                .Append(" L").Append(P(ri, a1))
                .Append(" A").Append(F(ri)).Append(',').Append(F(ri)).Append(" 0 ").Append(large).Append(" 0 ").Append(P(ri, a0))
                .Append(" Z\"><title>").Append(System.Net.WebUtility.HtmlEncode(parts[i].Label)).Append(": ")
                .Append((share * 100).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)).Append(" %</title></path>");
+            if (link != null) svg.Append("</a>");
         }
         return svg.Append("</svg>").ToString();
     }

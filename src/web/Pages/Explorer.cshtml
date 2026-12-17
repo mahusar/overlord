@@ -6,32 +6,8 @@
     ViewData["Refresh"] = 30;
 }
 
-<div class="ranges"><span>Latest blocks</span><a href="/rich">Rich list</a></div>
+<nav class="tabs"><a href="/stats">Network stats</a><span>Latest blocks</span><a href="/rich">Rich list</a></nav>
 
-@if (!Model.Stats.Ok)
-{
-    <div class="error">@Model.Stats.Error</div>
-}
-else
-{
-    var s = Model.Stats;
-    JToken st = s["stakers"];
-    <div class="tiles">
-        <div class="fig"><small>Height</small><b><a href="/block/@s["height"]">@Fmt.N(s["height"].Value<long>())</a></b></div>
-        <div class="fig"><small>Money supply</small><b>@Fmt.Xst(s["moneysupply"].Value<decimal>(), 0) XST</b></div>
-        <div class="fig"><small>Addresses with a balance</small><b>@(s["addresses"].Value<long>() < 0 ? "-" : Fmt.N(s["addresses"].Value<long>()))</b></div>
-        <div class="fig"><small>Daemon connections</small><b>@s["connections"]</b></div>
-        <div class="fig"><small>Mempool</small><b>@s["mempool"] tx</b></div>
-        @if (st != null && st.Type == JTokenType.Object)
-        {
-            long registered = st.Value<long>("enabled_stakers") + st.Value<long>("disabled_stakers") + st.Value<long>("terminated_stakers");
-            <div class="fig"><small>Stakers enabled</small><b><a href="/stakers">@st["enabled_stakers"] of @registered</a></b></div>
-            <div class="fig"><small>Latest staker</small><b>@(st.Value<string>("latest_staker_alias"))</b></div>
-        }
-    </div>
-}
-
-<h2>Latest blocks</h2>
 @if (!Model.Recent.Ok)
 {
     <div class="error">@Model.Recent.Error</div>

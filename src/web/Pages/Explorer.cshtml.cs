@@ -9,12 +9,10 @@ public class ExplorerModel : PageModel
 
     public ExplorerModel(Chain chain) => this.chain = chain;
 
-    public Answer Stats;
     public Answer Recent;
 
     public async Task OnGetAsync()
     {
-        Stats = await chain.Ask(HubQueries.ChainStats, null, 5);
         Recent = await chain.Ask(HubQueries.Series, new JObject { ["points"] = 12, ["spacing"] = 1 }, 5);
     }
 }

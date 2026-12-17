@@ -180,6 +180,8 @@ dl > :nth-last-child(-n+2) { border-bottom: 0; }
 .donut .d1 { fill-opacity: .7; } .donut .d2 { fill-opacity: .46; } .donut .d3 { fill-opacity: .28; } .donut .d4 { fill-opacity: .13; }
 .dl .d1 .sw { opacity: .7; } .dl .d2 .sw { opacity: .46; } .dl .d3 .sw { opacity: .28; } .dl .d4 .sw { opacity: .13; }
 .donut path:hover { stroke: var(--ink); }
+.donut a { cursor: pointer; } .donut path.sel { stroke: var(--ink); stroke-width: 3; }
+.dl td a { color: inherit; } .dl tr.sel td { color: var(--ink); font-weight: 600; }
 .ring .center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; }
 .ring .center b { font-size: 24px; font-weight: 600; letter-spacing: -.02em; } .ring .center small { color: var(--muted); font-size: 12px; }
 .dl .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--ink); vertical-align: -1px; }
@@ -225,8 +227,7 @@ footer.foot a { color: var(--muted); }
     <a class="brand" href="/"><img src="/logo.png" alt="Stealth">Overlord</a>
     <nav class="main">
       <a href="/" class="@(On("/") ? "on" : null)">Overview</a>
-      <a href="/explorer" class="@(On("/explorer", "/block", "/tx", "/address", "/rich", "/search") ? "on" : null)">Explorer</a>
-      <a href="/stats" class="@(On("/stats") ? "on" : null)">Stats</a>
+      <a href="/stats" class="@(On("/explorer", "/block", "/tx", "/address", "/rich", "/stats", "/search") ? "on" : null)">Explorer</a>
       <a href="/stakers" class="@(On("/stakers", "/staker/") ? "on" : null)">Stakers</a>
       <a href="/market" class="@(On("/market") ? "on" : null)">Market</a>
       <a href="/news" class="@(On("/news") ? "on" : null)">News</a>

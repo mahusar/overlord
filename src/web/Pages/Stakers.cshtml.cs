@@ -7,13 +7,13 @@ public class StakersModel : PageModel
 {
     public static readonly (string Key, string Label)[] Sorts =
     {
-        ("productivity", "Productivity"), ("earned", "Earned"), ("produced", "Produced"),
-        ("missed", "Missed"), ("weight", "Weight"), ("price", "Price"), ("id", "Number"),
+        ("weight", "Weight"), ("productivity", "Productivity"), ("earned", "Earned"), ("produced", "Produced"),
+        ("missed", "Missed"), ("price", "Price"), ("id", "Number"),
     };
 
     public static readonly (string Key, string Label)[] Tabs =
     {
-        ("round", "This round"), ("price", "Price"), ("board", "Leaderboard"),
+        ("round", "This round"), ("board", "Leaderboard"), ("price", "Price"),
     };
 
     private readonly Chain chain;
@@ -31,7 +31,7 @@ public class StakersModel : PageModel
     public async Task OnGetAsync(string tab = null, string sort = null, string show = null)
     {
         Tab = Tabs.Any(t => t.Key == tab) ? tab : "round";
-        Sort = Sorts.Any(s => s.Key == sort) ? sort : "productivity";
+        Sort = Sorts.Any(s => s.Key == sort) ? sort : "weight";
         All = show != "enabled";
         if (Tab == "price") Price = await chain.Ask(HubQueries.SlotPrice, null, 300);
         else if (Tab == "board") List = await chain.Ask(HubQueries.Producers, null, 30);
@@ -52,7 +52,7 @@ public class StakersModel : PageModel
             "earned" => rows.OrderByDescending(r => r.Value<decimal>("earned")),
             "produced" => rows.OrderByDescending(r => r.Value<long>("produced")),
             "missed" => rows.OrderByDescending(r => r.Value<long>("missed")),
-            "weight" => rows.OrderByDescending(r => r.Value<long>("weight")),
+            "weight" => rows.OrderByDescending(r => r.Value<long>("weight")).ThenByDescending(r => r.Value<decimal>("earned")),
             "price" => rows.OrderByDescending(r => r.Value<decimal>("price")),
             "id" => rows.OrderBy(r => r.Value<long>("id")),
             _ => rows.OrderByDescending(P).ThenByDescending(r => r.Value<long>("produced")),
