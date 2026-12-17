@@ -9,7 +9,6 @@
         href == "/" ? path == "/" : new[] { href }.Concat(also).Any(a => path.StartsWith(a, StringComparison.OrdinalIgnoreCase));
     var more = new (string Href, string Label, string Detail)[]
     {
-        ("/health", "Network health", "Missed slots, peers, block time"),
         ("/community", "Community", "Discord, X, Telegram, Reddit"),
         ("/wallets", "Wallets", "Official downloads"),
         ("/tools", "Tools", "Building on Stealth"),
@@ -227,7 +226,7 @@ footer.foot a { color: var(--muted); }
     <a class="brand" href="/"><img src="/logo.png" alt="Stealth">Overlord</a>
     <nav class="main">
       <a href="/" class="@(On("/") ? "on" : null)">Overview</a>
-      <a href="/stats" class="@(On("/explorer", "/block", "/tx", "/address", "/rich", "/stats", "/search") ? "on" : null)">Explorer</a>
+      <a href="/stats" class="@(On("/explorer", "/block", "/tx", "/address", "/rich", "/stats", "/health", "/search") ? "on" : null)">Explorer</a>
       <a href="/stakers" class="@(On("/stakers", "/staker/") ? "on" : null)">Stakers</a>
       <a href="/market" class="@(On("/market") ? "on" : null)">Market</a>
       <a href="/news" class="@(On("/news") ? "on" : null)">News</a>

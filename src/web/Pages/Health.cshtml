@@ -1,10 +1,11 @@
 @page "/health"
 @model HealthModel
 @{
-    ViewData["Title"] = "Network health";
+    ViewData["Title"] = "Stealth Explorer";
     ViewData["Refresh"] = 30;
     var ci = System.Globalization.CultureInfo.InvariantCulture;
 }
+<nav class="tabs"><a href="/stats">Network stats</a><a href="/explorer">Latest blocks</a><a href="/rich">Rich list</a><span>Health</span></nav>
 
 @if (!Model.Health.Ok)
 {
@@ -36,7 +37,7 @@ else
     <div class="wavebox cc">
         @if (hourly.Count > 1)
         {
-            long tipTime = Model.Pace.Ok && Model.Pace["points"] is JArray pp && pp.Count > 0 ? pp[^1].Value<long>("time") : DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            long tipTime = Model.Pace.Ok && Model.Pace["points"] is JArray pp && pp.Count > 0 ? pp[pp.Count - 1].Value<long>("time") : DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             long nowHour = tipTime / 3600 * 3600;
             var hx = Enumerable.Range(0, hourly.Count).Select(i => (double)(nowHour - (hourly.Count - 1 - i) * 3600)).ToList();
             <div class="wavehead"><span>missed slots per hour, last @hourly.Count h</span><b>@Fmt.N((long)hourly.Sum()) missed</b></div>
@@ -48,22 +49,6 @@ else
             <p class="muted">The node doesn't report hourly misses (it needs the Explore API).</p>
         }
     </div>
-
-    @if (Model.Pace.Ok)
-    {
-        var pts = ((JArray)Model.Pace["points"]).ToList();
-        var px = new List<double>(); var py = new List<double>();
-        for (int i = 1; i < pts.Count; i++)
-        {
-            long dh = pts[i]["height"].Value<long>() - pts[i - 1]["height"].Value<long>();
-            px.Add(pts[i]["time"].Value<long>());
-            py.Add((pts[i]["time"].Value<long>() - pts[i - 1]["time"].Value<long>()) / (double)Math.Max(1, dh));
-        }
-        <div class="wavebox cp">
-            <div class="wavehead"><span>seconds per block, last 24 h (target 5 s)</span><b>@(py.Count > 0 ? py.Average().ToString("0.00", ci) : "-") s average</b></div>
-            @Html.Raw(Chart.Wave(px, py, v => v.ToString("0.0", ci), x => Fmt.Clock((long)x), false, "cp"))
-        </div>
-    }
 
     <div class="cols">
         <div>
