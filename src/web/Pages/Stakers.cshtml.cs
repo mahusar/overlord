@@ -11,6 +11,11 @@ public class StakersModel : PageModel
         ("missed", "Missed"), ("weight", "Weight"), ("price", "Price"), ("id", "Number"),
     };
 
+    public static readonly (string Key, string Label)[] Tabs =
+    {
+        ("round", "This round"), ("price", "Price"), ("board", "Leaderboard"),
+    };
+
     private readonly Chain chain;
 
     public StakersModel(Chain chain) => this.chain = chain;
@@ -19,17 +24,22 @@ public class StakersModel : PageModel
     public Answer Queue;
     public Answer List;
     public Answer Price;
+    public string Tab;
     public string Sort;
     public bool All;
 
-    public async Task OnGetAsync(string sort = null, string show = null)
+    public async Task OnGetAsync(string tab = null, string sort = null, string show = null)
     {
+        Tab = Tabs.Any(t => t.Key == tab) ? tab : "round";
         Sort = Sorts.Any(s => s.Key == sort) ? sort : "productivity";
-        All = show == "all";
-        Stats = await chain.Ask(HubQueries.ChainStats, null, 5);
-        Queue = await chain.Ask(HubQueries.Queue, null, 5);
-        List = await chain.Ask(HubQueries.Producers, null, 30);
-        Price = await chain.Ask(HubQueries.SlotPrice, null, 300);
+        All = show != "enabled";
+        if (Tab == "price") Price = await chain.Ask(HubQueries.SlotPrice, null, 300);
+        else if (Tab == "board") List = await chain.Ask(HubQueries.Producers, null, 30);
+        else
+        {
+            Stats = await chain.Ask(HubQueries.ChainStats, null, 5);
+            Queue = await chain.Ask(HubQueries.Queue, null, 5);
+        }
     }
 
     public IEnumerable<JToken> Ranked()
