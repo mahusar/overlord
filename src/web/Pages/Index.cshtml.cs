@@ -32,9 +32,11 @@ public class IndexModel : PageModel
     public Answer Recent;
     public Answer Pace;
     public Answer Volume;
+    public bool Xst;
 
-    public async Task OnGetAsync(string range = "24h")
+    public async Task OnGetAsync(string range = "24h", string show = null)
     {
+        Xst = show == "volume";
         Range = Ranges.FirstOrDefault(r => r.Key == range);
         if (Range.Key == null) Range = Ranges[2];
 

@@ -13,13 +13,17 @@ if (!IPAddress.TryParse(bind, out IPAddress address))
     return 2;
 }
 
-var client = new XstClient(new XstClientOptions
+XstClientOptions RpcOptions(TimeSpan timeout) => new()
 {
     Host = Env("XST_RPC_HOST", "127.0.0.1"),
     Port = int.Parse(Env("XST_RPC_PORT", "46502"), CultureInfo.InvariantCulture),
     Username = Env("XST_RPC_USER", null),
-    Password = Env("XST_RPC_PASSWORD", null)
-});
+    Password = Env("XST_RPC_PASSWORD", null),
+    Timeout = timeout
+};
+var client = new XstClient(RpcOptions(TimeSpan.FromSeconds(30)));
+// The background tx counter asks once for a month of XST volume, which takes the daemon about a minute.
+var slowClient = new XstClient(RpcOptions(TimeSpan.FromMinutes(3)));
 
 var chain = new Chain(client);
 
@@ -56,7 +60,7 @@ builder.WebHost.ConfigureKestrel(kestrel =>
 
 builder.Services.AddSingleton(chain);
 builder.Services.AddSingleton(client);
-builder.Services.AddSingleton<TxHistory>();
+builder.Services.AddSingleton(services => new TxHistory(slowClient, services.GetRequiredService<ILogger<TxHistory>>()));
 builder.Services.AddHostedService(services => services.GetRequiredService<TxHistory>());
 builder.Services.AddSingleton<Feeds>();
 builder.Services.AddHostedService(services => services.GetRequiredService<Feeds>());

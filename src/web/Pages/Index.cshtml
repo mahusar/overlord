@@ -34,7 +34,7 @@
 }
 @section Head {
 <style>
-.hero { padding: 44px 0 40px; margin-bottom: 28px; border-bottom: 1px solid var(--line); }
+.hero { padding: 36px 0 40px; margin-bottom: 28px; border-bottom: 1px solid var(--line); }
 .hero h1 { font-size: 46px; letter-spacing: -1.8px; line-height: 1; color: var(--dim); }
 .hero h1 a { color: var(--ink); font-variant-numeric: tabular-nums; }
 .hero h1 a:hover { text-decoration: none; }
@@ -51,6 +51,7 @@
 .card .note { display: block; margin-top: 2px; color: var(--dim); font-size: 13px; }
 .card .delta { display: inline-block; margin-top: 8px; font: 12px var(--mono); }
 .card .ranges { margin: 0; }
+.card .switches { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .card.wide { grid-column: 1 / -1; }
 .card.wide .plot svg { height: 240px; }
 .card .plot { margin-top: 14px; }
@@ -93,7 +94,7 @@
                 if (Model.Long.Ready)
                 {
                     starts = Model.Long.Starts.Select(v => (double)v).ToList();
-                    tx = Model.Long.Tx.Select(v => (double)v).ToList();
+                    tx = Model.Xst ? Model.Long.Xst.Select(v => (double)v).ToList() : Model.Long.Tx.Select(v => (double)v).ToList();
                 }
                 else
                 {
@@ -103,7 +104,7 @@
             else if (Model.Volume.Ok)
             {
                 starts = Model.Volume["starts"].Select(v => (double)v.Value<long>()).ToList();
-                tx = Model.Volume["tx"].Select(v => (double)v.Value<long>()).ToList();
+                tx = Model.Xst ? Model.Volume["xst"].Select(v => v.Value<double>()).ToList() : Model.Volume["tx"].Select(v => (double)v.Value<long>()).ToList();
             }
             else
             {
@@ -112,17 +113,23 @@
             Func<double, string> when = Model.Range.Period > 86400 ? x => Fmt.Day((long)x) : x => Fmt.Clock((long)x);
         }
         <header>
-            <div><small>Transactions</small><span class="val">@(tx != null ? Fmt.N((long)tx.Sum()) : "-") <em>tx / @Model.Range.Label</em></span></div>
-            <div class="ranges">
-                @foreach (var r in IndexModel.Ranges)
-                {
-                    if (r.Key == Model.Range.Key) { <span>@r.Label</span> } else { <a href="/?range=@r.Key">@r.Label</a> }
-                }
+            <div><small>@(Model.Xst ? "XST volume" : "Transactions")</small><span class="val">@(tx == null ? "-" : Model.Xst ? Fmt.Xst((decimal)tx.Sum(), 0) : Fmt.N((long)tx.Sum())) <em>@(Model.Xst ? "XST" : "tx") / @Model.Range.Label</em></span></div>
+            <div class="switches">
+                <div class="ranges">
+                    @if (Model.Xst) { <a href="/?range=@Model.Range.Key">Transactions</a><span>Volume</span> }
+                    else { <span>Transactions</span><a href="/?range=@Model.Range.Key&show=volume">Volume</a> }
+                </div>
+                <div class="ranges">
+                    @foreach (var r in IndexModel.Ranges)
+                    {
+                        if (r.Key == Model.Range.Key) { <span>@r.Label</span> } else { <a href="/?range=@r.Key@(Model.Xst ? "&show=volume" : "")">@r.Label</a> }
+                    }
+                </div>
             </div>
         </header>
         @if (tx != null)
         {
-            @Html.Raw(Chart.Wave(starts, tx, v => v.ToString("0", ci), when, true, "cg", 1200, 240))
+            @Html.Raw(Chart.Wave(starts, tx, v => Model.Xst ? Fmt.Xst((decimal)v, v < 10 ? 2 : 0) + " XST" : v.ToString("0", ci), when, true, "cg", 1200, 240))
         }
         else
         {

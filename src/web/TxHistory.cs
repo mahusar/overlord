@@ -1,23 +1,28 @@
 using System.Globalization;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Xst.Rpc;
 using Xst.Rpc.Models;
 
 namespace Overlord.Web;
 
-// Counts transactions per hour by walking blocks, so week and month totals don't need the daemon's slow gettxvolume.
+// Counts transactions and XST moved per hour by walking blocks, so week and month totals don't need the daemon's slow gettxvolume.
 public sealed class TxHistory : BackgroundService
 {
     public const int KeepDays = 31;
     private const int Hour = 3600;
     private const int Batch = 500;
     private const int Behind = 3600;
+    private const int Version = 2;
 
     private readonly XstClient client;
     private readonly ILogger<TxHistory> log;
     private readonly string file;
     private readonly object gate = new();
     private readonly SortedDictionary<long, long> hours = new();
+    private readonly SortedDictionary<long, decimal> volume = new();
+    private bool seedVolume;
+    private long seedTop;
     private long top;
     private long bottom;
     private long bottomTime;
@@ -36,6 +41,7 @@ public sealed class TxHistory : BackgroundService
     {
         public List<long> Starts = new();
         public List<long> Tx = new();
+        public List<decimal> Xst = new();
         public bool Ready;
         public double Progress;
         public bool Waiting;
@@ -60,8 +66,15 @@ public sealed class TxHistory : BackgroundService
                     if (h.Key >= start + bucket) break;
                     if (h.Key >= start) sum += h.Value;
                 }
+                decimal moved = 0;
+                foreach (var h in volume)
+                {
+                    if (h.Key >= start + bucket) break;
+                    if (h.Key >= start) moved += h.Value;
+                }
                 view.Starts.Add(start);
                 view.Tx.Add(sum);
+                view.Xst.Add(moved);
             }
         }
         return view;
@@ -70,7 +83,7 @@ public sealed class TxHistory : BackgroundService
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
         Load();
-        DateTime saved = DateTime.UtcNow;
+        DateTime saved = DateTime.UtcNow, started = DateTime.UtcNow;
         while (!stop.IsCancellationRequested)
         {
             bool busy = false;
@@ -85,6 +98,9 @@ public sealed class TxHistory : BackgroundService
                     continue;
                 }
                 if (top == 0) { top = tip; bottom = tip + 1; }
+                // Wait a few minutes first: the daemon answers nothing else for the ~40 s this takes,
+                // and the deploy check wants the page right after a restart.
+                if (seedVolume && DateTime.UtcNow - started > TimeSpan.FromMinutes(3)) await SeedVolume(head.Time, stop);
 
                 long next = top + 1;
                 for (int i = 0; i < Batch && next <= tip; i++, next++) await Count(next, true);
@@ -105,6 +121,7 @@ public sealed class TxHistory : BackgroundService
                 {
                     long oldest = cutoff - cutoff % Hour - Hour;
                     foreach (long key in hours.Keys.Where(k => k < oldest).ToList()) hours.Remove(key);
+                    foreach (long key in volume.Keys.Where(k => k < oldest).ToList()) volume.Remove(key);
                 }
 
                 if ((DateTime.UtcNow - saved).TotalMinutes >= 5 || (!busy && (DateTime.UtcNow - saved).TotalMinutes >= 1))
@@ -129,21 +146,58 @@ public sealed class TxHistory : BackgroundService
         XstBlock block = await client.GetBlockByNumberAsync(height).ConfigureAwait(false);
         if (block == null) throw new InvalidOperationException("no block " + height);
         long tx = block.Transactions == null ? 0 : block.Transactions.Count;
+        decimal moved = 0;
+        if (tx > 0)
+        {
+            XstBlock full = await client.GetBlockByNumberAsync(height, true).ConfigureAwait(false);
+            foreach (JToken t in full?.Transactions ?? new JArray())
+                foreach (JToken o in t["vout"] as JArray ?? new JArray())
+                    moved += o.Value<decimal?>("value") ?? 0;
+        }
         lock (gate)
         {
             long key = block.Time - block.Time % Hour;
             hours[key] = hours.TryGetValue(key, out long had) ? had + tx : tx;
+            if (moved > 0) volume[key] = volume.TryGetValue(key, out decimal was) ? was + moved : moved;
             if (forward) top = height;
             else { bottom = height; bottomTime = block.Time; }
         }
         return block.Time;
     }
 
+    // State files from before XST volume was counted: fill the past month once from the daemon's getxstvolume
+    // (its hourly windows don't start on the hour, so each lands in the nearest hour); new blocks are counted exactly.
+    private async Task SeedVolume(long tipTime, CancellationToken stop)
+    {
+        long period = KeepDays * 86400L;
+        long upTo = (await client.GetBlockByNumberAsync(seedTop).ConfigureAwait(false))?.Time ?? tipTime;
+        JToken answer = await client.GetXstVolumeAsync(period, Hour, Hour, stop).ConfigureAwait(false);
+        var starts = answer?["window_start"] as JArray;
+        var moved = answer?["xst_volume"] as JArray;
+        lock (gate)
+        {
+            if (starts != null && moved != null)
+                for (int i = 0; i < Math.Min(starts.Count, moved.Count); i++)
+                {
+                    long start = starts[i].Value<long>();
+                    decimal amount = moved[i].Value<decimal>();
+                    if (amount <= 0 || start + Hour > upTo) continue; // newer blocks get counted exactly
+                    long key = (start + Hour / 2) / Hour * Hour;
+                    volume[key] = volume.TryGetValue(key, out decimal had) ? had + amount : amount;
+                }
+            seedVolume = false;
+        }
+        Save();
+        log.LogInformation("tx history: XST volume filled from the daemon up to {Time}", tipTime);
+    }
+
     private sealed class State
     {
+        public int Version;
         public long Top, Bottom, BottomTime;
         public bool Complete;
         public Dictionary<string, long> Hours;
+        public Dictionary<string, decimal> Volume;
     }
 
     private void Load()
@@ -156,6 +210,10 @@ public sealed class TxHistory : BackgroundService
             lock (gate)
             {
                 foreach (var h in s.Hours) hours[long.Parse(h.Key, CultureInfo.InvariantCulture)] = h.Value;
+                if (s.Volume != null)
+                    foreach (var h in s.Volume) volume[long.Parse(h.Key, CultureInfo.InvariantCulture)] = h.Value;
+                seedVolume = s.Version < Version && s.Hours.Count > 0;
+                seedTop = s.Top;
                 top = s.Top; bottom = s.Bottom; bottomTime = s.BottomTime; complete = s.Complete;
             }
         }
@@ -175,8 +233,10 @@ public sealed class TxHistory : BackgroundService
             {
                 json = JsonConvert.SerializeObject(new State
                 {
+                    Version = seedVolume ? 1 : Version,
                     Top = top, Bottom = bottom, BottomTime = bottomTime, Complete = complete,
-                    Hours = hours.ToDictionary(h => h.Key.ToString(CultureInfo.InvariantCulture), h => h.Value)
+                    Hours = hours.ToDictionary(h => h.Key.ToString(CultureInfo.InvariantCulture), h => h.Value),
+                    Volume = volume.ToDictionary(h => h.Key.ToString(CultureInfo.InvariantCulture), h => h.Value)
                 });
             }
             File.WriteAllText(file + ".tmp", json);

@@ -800,6 +800,8 @@ namespace Overlord
 
             JToken volume = await client.GetTxVolumeAsync(period, window, spacing)
                 .ConfigureAwait(false);
+            JToken xstVolume = await client.GetXstVolumeAsync(period, window, spacing)
+                .ConfigureAwait(false);
 
             return new
             {
@@ -809,8 +811,27 @@ namespace Overlord
                 max_period = MaxVolumePeriod,
                 starts = Longs(volume, "window_start"),
                 blocks = Longs(volume, "number_blocks"),
-                tx = Longs(volume, "tx_volume")
+                tx = Longs(volume, "tx_volume"),
+                xst = Decimals(xstVolume, "xst_volume")
             };
+        }
+
+        private static decimal[] Decimals(JToken source, string field)
+        {
+            JArray array = source == null ? null : source[field] as JArray;
+            if (array == null)
+            {
+                return new decimal[0];
+            }
+
+            var values = new decimal[array.Count];
+            for (int i = 0; i < array.Count; i++)
+            {
+                JToken item = array[i];
+                values[i] = item == null || item.Type == JTokenType.Null ? 0 : item.Value<decimal>();
+            }
+
+            return values;
         }
 
         private static long[] Longs(JToken source, string field)
