@@ -730,7 +730,7 @@ namespace Overlord
             }
             catch (Exception ex)
             {
-                trouble = ex.Message;
+                trouble = ex is XstRpcException rpc ? HubDispatcher.PublicMessage(rpc) : "the node could not be read";
             }
 
             found.Sort();

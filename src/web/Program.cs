@@ -118,6 +118,33 @@ const string liveJs = """
   }
   setInterval(pull, every);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) pull(); });
+
+  const make = c => { const d = document.createElement("div"); d.className = c; d.hidden = true; document.body.append(d); return d; };
+  const line = make("tipline"), dot = make("tipdot"), tip = make("tip");
+  const v = document.createElement("b"), t = document.createElement("span");
+  tip.append(v, t);
+  const hide = () => { line.hidden = dot.hidden = tip.hidden = true; };
+  document.addEventListener("pointermove", e => {
+    const plot = e.target.closest && e.target.closest(".plot[data-tips]");
+    const svg = plot && plot.querySelector("svg");
+    if (!svg) return hide();
+    if (plot.dataset.tips !== plot.parsedFrom) { plot.parsed = JSON.parse(plot.dataset.tips); plot.parsedFrom = plot.dataset.tips; }
+    const pts = plot.parsed, r = svg.getBoundingClientRect();
+    if (!pts.length) return hide();
+    const fx = (e.clientX - r.left) / r.width;
+    let p = pts[0];
+    for (const q of pts) if (Math.abs(q.x - fx) < Math.abs(p.x - fx)) p = q;
+    const x = r.left + p.x * r.width, y = r.top + p.y * r.height;
+    line.style.left = x + "px"; line.style.top = r.top + "px"; line.style.height = r.height + "px";
+    dot.style.left = x + "px"; dot.style.top = y + "px";
+    v.textContent = p.v; t.textContent = p.t;
+    line.hidden = dot.hidden = tip.hidden = false;
+    const w = tip.offsetWidth;
+    tip.style.left = (x + 12 + w > innerWidth ? x - 12 - w : x + 12) + "px";
+    tip.style.top = Math.max(8, y - tip.offsetHeight - 10) + "px";
+  });
+  addEventListener("scroll", hide, { passive: true });
+  document.addEventListener("pointerleave", hide);
 })();
 """;
 app.MapGet("/live.js", (HttpContext context) =>

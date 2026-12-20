@@ -95,7 +95,7 @@ public sealed class Feeds : BackgroundService
         }
         catch (Exception ex)
         {
-            state.ActivityError = ex.Message;
+            state.ActivityError = "the feed could not be read";
         }
 
         foreach (string[] watched in TorFeeds.Watched)

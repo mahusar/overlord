@@ -11,7 +11,7 @@
     {
         ("/", "Overview", "M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z", new string[0]),
         ("/stats", "Explorer", "M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10", new[] { "/explorer", "/block", "/tx", "/address", "/rich", "/health", "/search" }),
-        ("/stakers", "Stakers", "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6.5 7-6.5s7 2.5 7 6.5M16 3.3a4 4 0 0 1 0 7.4M22 21c0-3-1.6-5.2-4-6", new[] { "/staker/" }),
+        ("/stakers", "Stakers", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 19a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1", new[] { "/staker/" }),
         ("/market", "Market", "M3 3v18h18M7 15l4-4 3 3 6-7", new string[0]),
         ("/wallets", "Wallets", "M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 7l12-4v4M16 13.5h2", new string[0]),
         ("/news", "News", "M4 4h13v15a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2zM17 8h3v11a2 2 0 0 1-2 2M8 8h5M8 12h5M8 16h3", new string[0]),
@@ -30,7 +30,7 @@
 @if (ViewData["Refresh"] is int refresh)
 {
 <noscript><meta http-equiv="refresh" content="@refresh"></noscript>
-<script src="/live.js" data-every="@(ViewData["Live"] as int? ?? 5)" defer></script>
+<script src="/live.js?v=2" data-every="@(ViewData["Live"] as int? ?? 5)" defer></script>
 }
 <title>@(home ? "Overlord · Stealth hub" : title + " · Overlord")</title>
 <link rel="icon" href="/logo.png">
@@ -138,6 +138,11 @@ dl > :nth-last-child(-n+2) { border-bottom: 0; }
 .wavehead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font: 11px var(--mono); color: var(--dim); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
 .wavehead b { font: 600 20px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; letter-spacing: -.6px; text-transform: none; color: var(--ink); white-space: nowrap; }
 .plot { position: relative; }
+.plot[data-tips] { cursor: crosshair; }
+.tipline { position: fixed; width: 1px; background: var(--dim); opacity: .5; pointer-events: none; z-index: 20; }
+.tipdot { position: fixed; width: 9px; height: 9px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--c, var(--ink)); box-shadow: 0 0 0 2px var(--bg); pointer-events: none; z-index: 21; }
+.tip { position: fixed; padding: 6px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); font: 12px var(--mono); color: var(--muted); white-space: nowrap; pointer-events: none; z-index: 22; }
+.tip b { display: block; color: var(--ink); font-weight: 600; }
 .plot svg { width: 100%; height: 130px; display: block; }
 .plot span { position: absolute; font: 11px var(--mono); color: var(--dim); }
 .plot .ymax { right: 0; top: 0; } .plot .ymin { right: 0; bottom: 16px; }

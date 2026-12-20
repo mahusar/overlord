@@ -53,6 +53,11 @@ namespace Overlord
             return missing.Count == 0 ? null : string.Join(", ", missing.ToArray());
         }
 
+        public static string PublicMessage(XstRpcException ex)
+        {
+            return ex.Code.HasValue ? ex.Code.Value + " " + ex.Message : "the node is not answering right now";
+        }
+
         public async Task<string> HandleLineAsync(string line)
         {
             HubRequest request;
@@ -76,8 +81,7 @@ namespace Overlord
             }
             catch (XstRpcException ex)
             {
-                return HubProtocol.Fail(request.Id,
-                    ex.Code.HasValue ? ex.Code.Value + " " + ex.Message : ex.Message);
+                return HubProtocol.Fail(request.Id, PublicMessage(ex));
             }
             catch (ArgumentException ex)
             {

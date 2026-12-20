@@ -66,8 +66,19 @@ public static class Chart
             .Append(F(points[^1].Y - 4)).Append("\"/>");
         svg.Append("</svg>");
 
+        var tips = new StringBuilder("[");
+        for (int i = 0; i < points.Count; i++)
+        {
+            if (i > 0) tips.Append(',');
+            tips.Append("{\"x\":").Append((points[i].X / width).ToString("0.####", C))
+                .Append(",\"y\":").Append((points[i].Y / height).ToString("0.####", C))
+                .Append(",\"v\":").Append(Json(yLabel(ys[i])))
+                .Append(",\"t\":").Append(Json(xLabel(xs[i]))).Append('}');
+        }
+        tips.Append(']');
+
         var html = new StringBuilder();
-        html.Append("<div class=\"plot\">").Append(svg)
+        html.Append("<div class=\"plot\" data-tips=\"").Append(Encode(tips.ToString())).Append("\">").Append(svg)
             .Append("<span class=\"ymax\">").Append(Encode(yLabel(y1))).Append("</span>")
             .Append("<span class=\"ymin\">").Append(Encode(yLabel(y0))).Append("</span>")
             .Append("<span class=\"xmin\">").Append(Encode(xLabel(x0))).Append("</span>")
@@ -143,4 +154,6 @@ public static class Chart
     private static string F(double value) => value.ToString("0.##", C);
 
     private static string Encode(string text) => WebUtility.HtmlEncode(text ?? "");
+
+    private static string Json(string text) => System.Text.Json.JsonSerializer.Serialize(text ?? "");
 }

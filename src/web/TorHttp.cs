@@ -55,7 +55,7 @@ public static class TorHttp
         }
         catch (Exception ex)
         {
-            response.Error = "could not reach it through Tor: " + ex.Message;
+            response.Error = "could not reach it through Tor";
         }
 
         return response;
