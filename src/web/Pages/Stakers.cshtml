@@ -8,7 +8,7 @@
 <nav class="tabs">
     @foreach (var (key, label) in StakersModel.Tabs)
     {
-        if (key == Model.Tab) { <span>@label</span> } else { <a href="@(key == "round" ? "/stakers" : "?tab=" + key)">@label</a> }
+        if (key == Model.Tab) { <span>@label</span> } else { <a href="@(key == "board" ? "/stakers" : "?tab=" + key)">@label</a> }
     }
 </nav>
 

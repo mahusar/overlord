@@ -204,8 +204,8 @@ dl > :nth-last-child(-n+2) { border-bottom: 0; }
 .trait i { height: 6px; border-radius: 3px; background: var(--line); } .trait i b { display: block; height: 100%; border-radius: 3px; background: var(--ink); }
 .board tr.off td { opacity: .55; }
 .board td:first-child, .board th:first-child { width: 44px; padding-right: 14px; }
-.tiles.four, .rotation { grid-template-columns: repeat(4, 1fr); }
-@@media (max-width: 900px) { .tiles.four, .rotation { grid-template-columns: repeat(2, 1fr); } }
+.tiles.four, .rotation { grid-template-columns: repeat(4, 1fr); } .tiles.five { grid-template-columns: repeat(5, 1fr); }
+@@media (max-width: 900px) { .tiles.four, .tiles.five, .rotation { grid-template-columns: repeat(2, 1fr); } }
 .panel:has(> .slots), .panel:has(> .named) { overflow: visible; }
 .queue { display: flex; flex-wrap: wrap; gap: 6px; padding: 14px 0; margin: 0; list-style: none; }
 .queue li { padding: 3px 10px; border: 1px solid var(--line2); border-radius: 6px; font-size: 13px; color: var(--muted); }

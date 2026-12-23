@@ -13,7 +13,7 @@ public class StakersModel : PageModel
 
     public static readonly (string Key, string Label)[] Tabs =
     {
-        ("round", "This round"), ("board", "Leaderboard"), ("price", "Price"),
+        ("board", "Leaderboard"), ("round", "This round"), ("price", "Price"),
     };
 
     private readonly Chain chain;
@@ -30,7 +30,7 @@ public class StakersModel : PageModel
 
     public async Task OnGetAsync(string tab = null, string sort = null, string show = null)
     {
-        Tab = Tabs.Any(t => t.Key == tab) ? tab : "round";
+        Tab = Tabs.Any(t => t.Key == tab) ? tab : "board";
         Sort = Sorts.Any(s => s.Key == sort) ? sort : "weight";
         All = show != "enabled";
         if (Tab == "price") Price = await chain.Ask(HubQueries.SlotPrice, null, 300);

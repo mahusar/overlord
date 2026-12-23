@@ -26,11 +26,12 @@ else
     var silent = stakers.Where(s => s.Value<bool>("enabled") && s["lasttime"] != null && s["lasttime"].Type != JTokenType.Null
                                     && tip - s.Value<long>("lasttime") > 86400).OrderBy(s => s.Value<long>("lasttime")).ToList();
 
-    <div class="tiles four">
+    <div class="tiles five">
         <div class="fig"><small>slots missed recently</small><b class="@(missRate > 50 ? "neg" : missRate > 20 ? "warn" : "pos")">@Fmt.Percent(missRate)</b><em>@Fmt.N(missed) of the last @Fmt.N(recent) slots</em></div>
         <div class="fig"><small>node peers</small><b class="@(peers == 0 ? "neg" : peers < 4 ? "warn" : null)">@peers</b><em>@h["inbound"] connected in, all over Tor</em></div>
         <div class="fig"><small>stakers enabled</small><b>@enabled</b><em>@silent.Count with no block in 24 h</em></div>
         <div class="fig"><small>registry</small><b class="@(h.Value<bool>("replay") ? "warn" : "pos")">@(h.Value<bool>("replay") ? "Replaying" : "Live")</b><em>qPoS staker registry state</em></div>
+        <div class="fig"><small>explorer node</small><b class="mono">@(h.Value<string>("daemon") ?? "-")</b><em>Stealth daemon</em></div>
     </div>
 
     var hourly = HealthModel.Hourly(h["hourly"]);

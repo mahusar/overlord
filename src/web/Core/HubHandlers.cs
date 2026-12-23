@@ -583,6 +583,15 @@ namespace Overlord
             {
             }
 
+            string daemon = null;
+            try
+            {
+                daemon = (await client.GetInfoAsync().ConfigureAwait(false)).Version;
+            }
+            catch (XstRpcException)
+            {
+            }
+
             var versions = new SortedDictionary<string, int>(StringComparer.Ordinal);
             int inbound = 0, total = 0;
             try
@@ -610,7 +619,8 @@ namespace Overlord
                 replay = replay,
                 peers = total,
                 inbound = inbound,
-                versions = versions
+                versions = versions,
+                daemon = daemon
             };
         }
 
