@@ -202,7 +202,7 @@ dl > :nth-last-child(-n+2) { border-bottom: 0; }
 .dragon p { margin: 12px 0 4px; }
 .trait { display: grid; grid-template-columns: 100px 1fr 40px; gap: 12px; align-items: center; margin: 10px 0; color: var(--muted); font-size: 13px; }
 .trait i { height: 6px; border-radius: 3px; background: var(--line); } .trait i b { display: block; height: 100%; border-radius: 3px; background: var(--ink); }
-.board tr.off td { opacity: .55; }
+.board tr.off td { opacity: .55; } .miss { display: inline-block; width: 7px; height: 7px; margin-left: 8px; border-radius: 50%; background: var(--bad); vertical-align: middle; }
 .board td:first-child, .board th:first-child { width: 44px; padding-right: 14px; }
 .tiles.four, .rotation { grid-template-columns: repeat(4, 1fr); } .tiles.five { grid-template-columns: repeat(5, 1fr); }
 @@media (max-width: 900px) { .tiles.four, .tiles.five, .rotation { grid-template-columns: repeat(2, 1fr); } }

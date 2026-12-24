@@ -3,59 +3,97 @@
 @{
     ViewData["Title"] = "News";
     var news = Feeds.News;
+    string org = Overlord.Tor.TorFeeds.WatchedOrg + "/";
+    string Short(string repo) => repo != null && repo.StartsWith(org, StringComparison.Ordinal) ? repo.Substring(org.Length) : repo;
 }
 
-<div class="narrow">
-    @if (news == null)
-    {
-        <p class="muted">Fetching from GitHub. This takes a minute after the site starts, reload shortly.</p>
-    }
-    else
-    {
-        <p class="muted">Fetched @Fmt.Ago(new DateTimeOffset(news.Fetched).ToUnixTimeSeconds()), refreshed every 30 minutes.</p>
+@if (news == null)
+{
+    <p class="muted">Fetching from GitHub. This takes a minute after the site starts, reload shortly.</p>
+}
+else
+{
+    <p class="muted fetched">Fetched @Fmt.Ago(new DateTimeOffset(news.Fetched).ToUnixTimeSeconds()), refreshed every 30 minutes.</p>
 
-        <h2>What has been happening on @Overlord.Tor.TorFeeds.WatchedOrg</h2>
-        <div class="panel">
-            @if (news.ActivityError != null)
-            {
-                <p class="warn">Could not read the activity feed: @news.ActivityError</p>
-            }
-            else if (news.Activity.Count == 0)
-            {
-                <p class="muted">GitHub reports nothing public in the last few weeks.</p>
-            }
-            else
-            {
-                foreach (var a in news.Activity)
+    <div class="newsgrid">
+        <div>
+            <h2>Latest releases</h2>
+            <div class="panel">
+                @if (news.Releases.Count == 0)
                 {
-                    <div class="item">
-                        <span class="muted">@a.When.ToString("yyyy-MM-dd")</span> <b>@a.Repository</b>
-                        <p>@a.Summary</p>
+                    <p class="muted">Nothing came back. GitHub limits how often it answers, try again later.</p>
+                }
+                @foreach (var r in news.Releases)
+                {
+                    <div class="release">
+                        <div class="rhead">
+                            @if (!string.IsNullOrEmpty(r.Url)) { <a href="@r.Url" rel="noreferrer"><b>@(string.IsNullOrEmpty(r.Name) ? r.Tag : r.Name)</b></a> }
+                            else { <b>@(string.IsNullOrEmpty(r.Name) ? r.Tag : r.Name)</b> }
+                        </div>
+                        <div class="rmeta">
+                            @if (!string.IsNullOrEmpty(r.Tag)) { <span class="pill">@r.Tag</span> }
+                            <span>@Short(r.Repository)</span>
+                            <span>@(r.Published == default ? "date unknown" : r.Published.ToString("yyyy-MM-dd"))</span>
+                        </div>
+                        @if (!string.IsNullOrEmpty(r.Summary)) { <p>@r.Summary</p> }
                     </div>
                 }
-            }
+            </div>
         </div>
 
-        <h2>Latest releases</h2>
-        <div class="panel">
-            @if (news.Releases.Count == 0)
-            {
-                <p class="muted">Nothing came back. GitHub limits how often it answers, try again later.</p>
-            }
-            @foreach (var r in news.Releases)
-            {
-                <div class="item">
-                    <span class="muted">@(r.Published == default ? "date unknown" : r.Published.ToString("yyyy-MM-dd"))</span>
-                    <b>@r.Repository</b> · @(string.IsNullOrEmpty(r.Name) ? r.Tag : r.Name) @(string.IsNullOrEmpty(r.Tag) ? "" : "(" + r.Tag + ")")
-                    @if (!string.IsNullOrEmpty(r.Summary)) { <p>@r.Summary</p> }
-                    @if (!string.IsNullOrEmpty(r.Url)) { <a href="@r.Url" rel="noreferrer">release page</a> }
-                </div>
-            }
+        <div>
+            <h2>Activity on @Overlord.Tor.TorFeeds.WatchedOrg</h2>
+            <div class="panel">
+                @if (news.ActivityError != null)
+                {
+                    <p class="warn">Could not read the activity feed: @news.ActivityError</p>
+                }
+                else if (news.Activity.Count == 0)
+                {
+                    <p class="muted">GitHub reports nothing public in the last few weeks.</p>
+                }
+                else
+                {
+                    var rows = new List<(Overlord.Tor.ActivityNote Note, int Times)>();
+                    foreach (var a in news.Activity.OrderByDescending(a => a.When))
+                    {
+                        if (rows.Count > 0 && rows[^1].Note.Repository == a.Repository && rows[^1].Note.Summary == a.Summary && rows[^1].Note.When.Date == a.When.Date)
+                            rows[^1] = (rows[^1].Note, rows[^1].Times + 1);
+                        else
+                            rows.Add((a, 1));
+                    }
+                    foreach (var (a, times) in rows)
+                    {
+                        <div class="act">
+                            <span class="when">@a.When.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture)</span>
+                            <span><b>@Short(a.Repository)</b> @a.Summary@(times > 1 ? " ×" + times : "")</span>
+                        </div>
+                    }
+                }
+            </div>
         </div>
+    </div>
 
-        @foreach (string failure in news.Failures)
-        {
-            <p class="warn">@failure</p>
-        }
+    @foreach (string failure in news.Failures)
+    {
+        <p class="warn">@failure</p>
     }
-</div>
+}
+
+<style>
+.fetched { margin: 0 0 8px; font-size: 13px; }
+.newsgrid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.newsgrid h2 { margin-top: 18px; }
+.release { padding: 16px 0; border-bottom: 1px solid var(--line); }
+.release:last-child { border-bottom: 0; }
+.release .rhead a { color: var(--ink); }
+.release .rhead a:hover { text-decoration: underline; }
+.release .rmeta { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 4px; font-size: 12px; color: var(--dim); }
+.release .pill { font: 11px var(--mono); padding: 1px 7px; border: 1px solid var(--line2); border-radius: 999px; color: var(--muted); }
+.release p { margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.act { display: grid; grid-template-columns: 52px 1fr; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.act:last-child { border-bottom: 0; }
+.act .when { font: 12px var(--mono); color: var(--dim); padding-top: 1px; }
+.act b { color: var(--ink); font-weight: 600; }
+@@media (max-width: 900px) { .newsgrid { grid-template-columns: 1fr; gap: 0; } }
+</style>

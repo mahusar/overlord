@@ -1,17 +1,38 @@
 @page
 @{
     ViewData["Title"] = "Community";
+    var groups = new[] { ("Project", Overlord.Explorer.HubLinks.Project), ("Social", Overlord.Explorer.HubLinks.Socials) };
 }
 
-<div class="narrow">
-    <h2>Official Stealth channels</h2>
-    <div class="panel links">
-        @foreach (var link in Overlord.Explorer.HubLinks.Socials)
-        {
-            <a href="@link.Url" rel="noreferrer">@link.Label<span>@link.Note</span></a>
-        }
-    </div>
-
-    <h2>Overlord is not an official Stealth product</h2>
-    <p class="muted">It is built by a third party against the public RPC interface. The links above belong to the Stealth project, which is not responsible for this site. They leave the onion and go to the open web.</p>
+<div class="commgrid">
+    @foreach (var (title, links) in groups)
+    {
+        <div>
+            <h2>@title</h2>
+            <div class="socials">
+                @foreach (var link in links)
+                {
+                    <a href="@link.Url" rel="noreferrer">
+                        <svg viewBox="0 0 24 24" class="@(link.Outline ? "line" : null)" aria-hidden="true"><path d="@link.Icon"/></svg>
+                        <span><b>@link.Label</b><em>@link.Note</em></span>
+                    </a>
+                }
+            </div>
+        </div>
+    }
 </div>
+
+<style>
+.commgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; max-width: 900px; }
+.commgrid h2 { margin-top: 0; }
+.socials { display: flex; flex-direction: column; gap: 10px; }
+.socials a { display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; color: var(--ink); transition: border-color .15s, background .15s; }
+.socials a:hover { border-color: var(--line2); background: var(--hover); }
+.socials svg { width: 22px; height: 22px; flex: none; fill: currentColor; color: var(--muted); }
+.socials svg.line { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.socials a:hover svg { color: var(--ink); }
+.socials span { display: flex; flex-direction: column; min-width: 0; }
+.socials b { font-weight: 600; }
+.socials em { font-style: normal; font-size: 12px; color: var(--dim); }
+@@media (max-width: 700px) { .commgrid { grid-template-columns: 1fr; } }
+</style>

@@ -64,21 +64,29 @@ else if (Model.Tab == "board")
         <div class="panel">
             <table class="board">
                 <tr><th class="num">#</th><th>Staker</th><th class="num">Productivity</th><th class="num">Produced</th><th class="num">Missed</th><th class="num">Earned (XST)</th><th class="num">Weight</th><th class="num">Price (XST)</th><th class="num">Latest block</th></tr>
-                @{ int rank = 0; }
+                @{
+                    int rank = 0;
+                    // Measured against the newest block any staker made, so a node that is catching up doesn't flag everyone.
+                    long tip = Model.Ranked().Select(x => x["lasttime"] is JToken t && t.Type != JTokenType.Null ? t.Value<long>() : 0).DefaultIfEmpty(0).Max();
+                }
                 @foreach (var r in Model.Ranked())
                 {
                     rank++;
                     string alias = r.Value<string>("alias");
-                    <tr class="@(r.Value<bool>("enabled") ? null : "off")">
+                    bool enabled = r.Value<bool>("enabled");
+                    long last = r["lasttime"] is JToken lt && lt.Type != JTokenType.Null ? lt.Value<long>() : 0;
+                    long gap = enabled && last > 0 && tip > 0 ? tip - last : 0;
+                    bool silent = gap >= 3600;
+                    <tr class="@(enabled ? null : "off")">
                         <td class="num muted">@rank</td>
-                        <td><a href="/staker/@Uri.EscapeDataString(alias)">@alias</a>@if (!r.Value<bool>("enabled")) { <span class="muted"> · disabled</span> }</td>
+                        <td><a href="/staker/@Uri.EscapeDataString(alias)">@alias</a>@if (!enabled) { <span class="muted"> · disabled</span> } else if (silent) { <i class="miss" title="no block for @(gap >= 86400 ? (gap / 86400) + " d" : (gap / 3600) + " h")"></i> }</td>
                         <td class="num">@r["productivity"] %</td>
                         <td class="num">@Fmt.N(r.Value<long>("produced"))</td>
                         <td class="num neg">@Fmt.N(r.Value<long>("missed"))</td>
                         <td class="num">@Fmt.Xst(r.Value<decimal>("earned"), 0)</td>
                         <td class="num">@r["weight"]</td>
                         <td class="num">@Fmt.Xst(r.Value<decimal>("price"), 0)</td>
-                        <td class="num muted">@(r["lasttime"] != null && r["lasttime"].Type != JTokenType.Null ? Fmt.Ago(r.Value<long>("lasttime")) : "-")</td>
+                        <td class="num @(silent ? "neg" : "muted")">@(last > 0 ? Fmt.Ago(last) : "-")</td>
                     </tr>
                 }
             </table>

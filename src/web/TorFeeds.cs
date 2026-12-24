@@ -261,7 +261,7 @@ namespace Overlord.Tor
                     Tag = row.Value<string>("tag_name"),
                     Name = row.Value<string>("name"),
                     Url = row.Value<string>("html_url"),
-                    Summary = Shorten(row.Value<string>("body"), 220)
+                    Summary = Shorten(Plain(row.Value<string>("body")), 200)
                 };
 
                 DateTime published;
@@ -449,6 +449,20 @@ namespace Overlord.Tor
             {
                 return 0m;
             }
+        }
+
+        /// <summary>Release notes are markdown; keep the words, drop the markup.</summary>
+        private static string Plain(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return text;
+            }
+
+            text = System.Text.RegularExpressions.Regex.Replace(text, @"```.*?```", " ", System.Text.RegularExpressions.RegexOptions.Singleline);
+            text = System.Text.RegularExpressions.Regex.Replace(text, @"\[([^\]]*)\]\([^)]*\)", "$1");
+            text = System.Text.RegularExpressions.Regex.Replace(text, @"(?m)^\s*(#{1,6}|[-*+]|>)\s+", "");
+            return text.Replace("**", "").Replace("__", "").Replace("`", "");
         }
 
         private static string Shorten(string text, int limit)
